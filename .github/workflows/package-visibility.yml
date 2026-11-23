@@ -1,0 +1,29 @@
+name: Package visibility
+
+# One-off: a package created by a workflow starts private, and the published
+# image is meant to be pulled anonymously. Run this once after the repository
+# move; it is removed again once the package reports public.
+on:
+  workflow_dispatch:
+
+permissions:
+  packages: write
+
+jobs:
+  public:
+    name: Make ghcr.io/qingyu-org/album public
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Update package visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --method PATCH \
+            "orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/album" \
+            --input - <<'JSON'
+          {"visibility":"public"}
+          JSON
+          gh api "orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/album" \
+            --jq '"visibility=" + .visibility'
