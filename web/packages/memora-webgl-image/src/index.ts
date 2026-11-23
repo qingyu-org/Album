@@ -15,11 +15,13 @@ export type {
   Animation,
   Bounds,
   DebugInfo,
+  DebugInfoLabels,
   TouchState,
   EngineConfig,
 } from './types'
 
 export { LoadingState } from './types'
+export { DEFAULT_DEBUG_LABELS } from './debug-labels'
 
 // 常量导出
 export {
