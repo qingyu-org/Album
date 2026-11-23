@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -19,7 +21,14 @@ import (
 )
 
 func (a *App) rewritePhotoMetadata(ctx context.Context, key string, data []byte, updates map[string]any) ([]byte, error) {
-	if len(updates) == 0 {
+	return a.rewritePhotoMetadataWithArgs(ctx, key, data, updates, nil)
+}
+
+// rewritePhotoMetadataWithArgs also accepts raw ExifTool arguments, which is
+// how a wildcard like -GPS:all= reaches the tool: a map of tag names cannot
+// name a family of tags.
+func (a *App) rewritePhotoMetadataWithArgs(ctx context.Context, key string, data []byte, updates map[string]any, extra []string) ([]byte, error) {
+	if len(updates) == 0 && len(extra) == 0 {
 		return data, nil
 	}
 	dir, err := os.MkdirTemp("", "memora-metadata-")
@@ -35,6 +44,7 @@ func (a *App) rewritePhotoMetadata(ctx context.Context, key string, data []byte,
 	for field, value := range updates {
 		args = append(args, "-"+field+"="+metadataValue(value))
 	}
+	args = append(args, extra...)
 	args = append(args, file)
 	cmd := exec.CommandContext(ctx, a.cfg.ExifTool, args...)
 	if output, err := cmd.CombinedOutput(); err != nil {
@@ -45,6 +55,66 @@ func (a *App) rewritePhotoMetadata(ctx context.Context, key string, data []byte,
 		return nil, err
 	}
 	return updated, nil
+}
+
+// locationEraseArgs clears every place ExifTool knows to keep a coordinate,
+// not just the five EXIF tags the metadata editor writes. Cameras and editing
+// tools also store a location in XMP: EXIF's own GPS block is only the most
+// common one, and a photo that keeps its coordinates in XMP-iptcExt would
+// still hand them out from "Download original" after a location erase.
+func locationEraseArgs() []string {
+	return []string{
+		"-GPS:all=",
+		"-XMP-exif:GPS*=",
+		"-XMP-iptcExt:LocationCreatedGPS*=",
+		"-XMP-iptcExt:LocationShownGPS*=",
+	}
+}
+
+// eraseLocationMetadata removes location tags from an original and answers
+// with the sanitized file. A photo without a coordinate is returned untouched,
+// so an erase of an already clean upload does not rewrite it. A rewrite that
+// leaves a GPS tag behind is an error, not a pass: publishing a source whose
+// erasure could not be verified is the one outcome this must not allow.
+func (a *App) eraseLocationMetadata(ctx context.Context, key string, data []byte) ([]byte, error) {
+	ext := filepath.Ext(key)
+	tags, err := readExifContext(ctx, a.cfg.ExifTool, data, ext)
+	if err != nil {
+		return nil, fmt.Errorf("read metadata before erasing location: %w", err)
+	}
+	if !hasLocationMetadata(tags) {
+		return data, nil
+	}
+	updated, err := a.rewritePhotoMetadataWithArgs(ctx, key, data, nil, locationEraseArgs())
+	if err != nil {
+		return nil, err
+	}
+	remaining, err := readExifContext(ctx, a.cfg.ExifTool, updated, ext)
+	if err != nil {
+		return nil, fmt.Errorf("verify location erasure: %w", err)
+	}
+	if hasLocationMetadata(remaining) {
+		return nil, errors.New("location erasure left GPS metadata behind")
+	}
+	return updated, nil
+}
+
+// hasLocationMetadata reports whether a metadata read still carries a
+// coordinate. Every GPS tag ExifTool reports — the EXIF block, XMP and the
+// nested IPTC location fields — contains "GPS" in its name.
+func hasLocationMetadata(tags map[string]any) bool {
+	for key, value := range tags {
+		if value == nil {
+			continue
+		}
+		if text, ok := value.(string); ok && strings.TrimSpace(text) == "" {
+			continue
+		}
+		if strings.Contains(strings.ToUpper(key), "GPS") {
+			return true
+		}
+	}
+	return false
 }
 
 func metadataValue(value any) string {
@@ -516,12 +586,14 @@ func nullIfEmpty(value string) any {
 }
 
 func (a *App) erasePhotoLocation(ctx context.Context, id, key string, data []byte) error {
-	updated, err := a.rewritePhotoMetadata(ctx, key, data, locationExifUpdates(nil))
+	updated, err := a.eraseLocationMetadata(ctx, key, data)
 	if err != nil {
 		return err
 	}
-	if _, err := a.storage.Create(ctx, key, updated, "application/octet-stream"); err != nil {
-		return err
+	if !bytes.Equal(updated, data) {
+		if _, err := a.storage.Create(ctx, key, updated, "application/octet-stream"); err != nil {
+			return err
+		}
 	}
 	exif, _ := extractExifContext(ctx, a.cfg.ExifTool, updated, filepath.Ext(key))
 	_, err = a.db.Exec(`UPDATE photos SET latitude=NULL,longitude=NULL,country=NULL,city=NULL,location_name=NULL,exif=?,last_modified=? WHERE id=?`, jsonValue(stripGPS(exif)), metadataTimestamp(), id)

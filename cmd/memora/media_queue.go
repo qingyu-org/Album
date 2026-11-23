@@ -220,12 +220,14 @@ func (a *App) processPhoto(ctx context.Context, t *Task) error {
 		}
 	}
 	if erase {
-		updated, rewriteErr := a.rewritePhotoMetadata(ctx, key, raw, locationExifUpdates(nil))
+		updated, rewriteErr := a.eraseLocationMetadata(ctx, key, raw)
 		if rewriteErr != nil {
 			return rewriteErr
 		}
-		if _, rewriteErr = a.storage.Create(ctx, key, updated, mime.TypeByExtension(filepath.Ext(key))); rewriteErr != nil {
-			return rewriteErr
+		if !bytes.Equal(updated, raw) {
+			if _, rewriteErr = a.storage.Create(ctx, key, updated, mime.TypeByExtension(filepath.Ext(key))); rewriteErr != nil {
+				return rewriteErr
+			}
 		}
 		raw = updated
 	}
@@ -529,22 +531,9 @@ func extractExif(tool string, data []byte, ext string) (map[string]any, string) 
 }
 
 func extractExifContext(ctx context.Context, tool string, data []byte, ext string) (map[string]any, string) {
-	result := map[string]any{}
-	dir, err := os.MkdirTemp("", "cframe-exif-")
+	result, err := readExifContext(ctx, tool, data, ext)
 	if err != nil {
-		return result, ""
-	}
-	defer os.RemoveAll(dir)
-	file := filepath.Join(dir, "input"+ext)
-	if os.WriteFile(file, data, 0600) != nil {
-		return result, ""
-	}
-	out, err := runCommandOutput(ctx, exec.CommandContext(ctx, tool, "-j", "-n", "-s", file), maxExifOutputBytes)
-	if err == nil {
-		var rows []map[string]any
-		if json.Unmarshal(out, &rows) == nil && len(rows) > 0 {
-			result = rows[0]
-		}
+		result = map[string]any{}
 	}
 	date := ""
 	for _, key := range []string{"DateTimeOriginal", "CreateDate", "DateTimeDigitized"} {
@@ -556,6 +545,34 @@ func extractExifContext(ctx context.Context, tool string, data []byte, ext strin
 		}
 	}
 	return result, date
+}
+
+// readExifContext reads every tag the tool reports and keeps a failure
+// distinguishable from a file without metadata. Erasing a location has to be
+// able to tell "nothing to remove" from "could not read", because the two lead
+// to opposite decisions about whether a source may be published.
+func readExifContext(ctx context.Context, tool string, data []byte, ext string) (map[string]any, error) {
+	dir, err := os.MkdirTemp("", "cframe-exif-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	file := filepath.Join(dir, "input"+ext)
+	if err := os.WriteFile(file, data, 0600); err != nil {
+		return nil, err
+	}
+	out, err := runCommandOutput(ctx, exec.CommandContext(ctx, tool, "-j", "-n", "-s", file), maxExifOutputBytes)
+	if err != nil {
+		return nil, err
+	}
+	var rows []map[string]any
+	if err := json.Unmarshal(out, &rows); err != nil {
+		return nil, err
+	}
+	if len(rows) > 0 {
+		return rows[0], nil
+	}
+	return map[string]any{}, nil
 }
 
 // normalizeDate writes what the metadata tool reports in the one date format the
@@ -582,9 +599,16 @@ func normalizeDate(value string) string {
 	}
 	return ""
 }
+
+// stripGPS removes every coordinate the file reported, in whichever group it
+// lived: EXIF's GPS block, XMP-exif, the nested IPTC location fields and the
+// QuickTime GPSCoordinates tag all end up as keys containing "GPS" once
+// ExifTool flattens them into one JSON object.
 func stripGPS(m map[string]any) map[string]any {
-	for _, key := range []string{"GPSAltitude", "GPSCoordinates", "GPSAltitudeRef", "GPSLatitude", "GPSLatitudeRef", "GPSLongitude", "GPSLongitudeRef", "GPSPosition", "GPSDateStamp", "GPSTimeStamp"} {
-		delete(m, key)
+	for key := range m {
+		if strings.Contains(strings.ToUpper(key), "GPS") {
+			delete(m, key)
+		}
 	}
 	return m
 }
