@@ -104,6 +104,7 @@ The default value of `NUXT_UPLOAD_MIME_WHITELIST` includes the following MIME ty
 - `image/tiff` - TIFF images
 - `image/heic` - HEIC images (Apple)
 - `image/heif` - HEIF images
+- `image/jxl` - JPEG XL images (the original is kept and a JPEG copy is shown)
 - `video/quicktime` - QuickTime videos (MOV)
 - `video/mp4` - MP4 videos
 

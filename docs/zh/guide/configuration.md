@@ -97,6 +97,7 @@ MEMORA_OG_FONT=/app/data/fonts/NotoSansSC-Regular.otf
 - `image/tiff` - TIFF 图片
 - `image/heic` - HEIC 图片（Apple）
 - `image/heif` - HEIF 图片
+- `image/jxl` - JPEG XL 图片（保留原图，展示用 JPEG 副本）
 - `video/quicktime` - QuickTime 视频（MOV）
 - `video/mp4` - MP4 视频
 

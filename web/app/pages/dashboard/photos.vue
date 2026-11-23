@@ -8,6 +8,10 @@ import {
   isClearableUploadStatus,
   isInFlightTransportStatus,
 } from '~~/shared/utils/upload-status'
+import {
+  photoDownloadExtension,
+  photoDownloadUrl,
+} from '~~/shared/utils/photo-download'
 import { h, resolveComponent } from 'vue'
 import { Icon, UBadge } from '#components'
 import ThumbImage from '~/components/ui/ThumbImage.vue'
@@ -1363,11 +1367,12 @@ const validateFile = (
     'image/png',
     'image/heic',
     'image/heif',
+    'image/jxl',
     'video/mp4',
   ]
 
   const isValidImageType = allowedTypes.includes(file.type)
-  const isValidImageExtension = ['.heic', '.heif'].some((ext) =>
+  const isValidImageExtension = ['.heic', '.heif', '.jxl'].some((ext) =>
     file.name.toLowerCase().endsWith(ext),
   )
   const isValidVideoExtension = ['.mp4'].some((ext) =>
@@ -2281,9 +2286,9 @@ const handleBatchDownload = async () => {
     return
   }
 
-  // 检查所有选中照片是否都有 originalUrl
+  // 检查所有选中照片是否都能取到原图地址
   const photosWithUrl = selectedPhotos.filter(
-    (photo: Photo) => photo.originalUrl,
+    (photo: Photo) => photoDownloadUrl(photo),
   )
   if (photosWithUrl.length === 0) {
     toast.add({
@@ -2319,7 +2324,12 @@ const handleBatchDownload = async () => {
   try {
     for (const photo of photosWithUrl) {
       try {
-        const response = await fetch(photo.originalUrl!)
+        const downloadUrl = photoDownloadUrl(photo)
+        if (!downloadUrl) {
+          failureCount++
+          continue
+        }
+        const response = await fetch(downloadUrl)
         if (!response.ok) {
           failureCount++
           continue
@@ -2329,7 +2339,7 @@ const handleBatchDownload = async () => {
         const url = window.URL.createObjectURL(blob)
         const link = document.createElement('a')
         link.href = url
-        const extension = photo.originalUrl!.split('.').pop() || 'jpg'
+        const extension = photoDownloadExtension(photo) || 'jpg'
         link.download = `${photo.title || `photo-${photo.id}`}.${extension}`
         document.body.appendChild(link)
         link.click()
@@ -2471,7 +2481,7 @@ onUnmounted(() => {
                 icon="tabler:cloud-upload"
                 layout="list"
                 size="xl"
-                  accept="image/jpeg,image/png,image/heic,image/heif,video/mp4,.mp4"
+                  accept="image/jpeg,image/png,image/heic,image/heif,image/jxl,video/mp4,.mp4,.jxl"
                 multiple
                 highlight
                 dropzone

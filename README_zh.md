@@ -19,7 +19,7 @@ Memora 是用 Go 重写的 [HoshinoSuzumi/ChronoFrame](https://github.com/Hoshin
 
 - 瀑布流照片墙、相册、搜索、筛选、访客表态、逐张编辑元数据
 - MapLibre / Mapbox / 高德地图浏览，自动反向地理编码
-- JPEG、PNG、WebP、GIF、BMP、TIFF、HEIC/HEIF 与 Live/Motion Photo（HEIC 上传时转成 JPEG）
+- JPEG、PNG、WebP、GIF、BMP、TIFF、HEIC/HEIF、JPEG XL 与 Live/Motion Photo（HEIC 上传时转成 JPEG；JPEG XL 保留原图，另存一份 JPEG 用于展示）
 - 本地磁盘、S3 兼容对象存储、OpenList 三种存储
 - 后台队列处理缩略图、元数据与地点，失败可重试
 - 六种界面语言、明暗主题、可安装为 PWA

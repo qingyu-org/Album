@@ -1,5 +1,9 @@
 <script lang="ts" setup>
 import { motion, AnimatePresence } from 'motion-v'
+import {
+  photoDownloadExtension,
+  photoDownloadUrl,
+} from '~~/shared/utils/photo-download'
 
 interface Props {
   isOpen: boolean
@@ -206,7 +210,7 @@ const nativeShare = async () => {
 }
 
 // 上传时保存的文件类型就是原图的后缀；存储地址里的后缀在转换过的上传上
-// 并不作数，所以以响应头里的类型为准。
+// 并不作数，所以以存储键的后缀为准，响应头只作为兜底。
 const extensionByMimeType: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -215,10 +219,11 @@ const extensionByMimeType: Record<string, string> = {
   'image/avif': 'avif',
   'image/bmp': 'bmp',
   'image/tiff': 'tiff',
+  'image/jxl': 'jxl',
 }
 
 const downloadOriginal = async () => {
-  const originalUrl = props.photo.originalUrl
+  const originalUrl = photoDownloadUrl(props.photo)
   if (downloadingOriginal.value || !originalUrl) return
   downloadingOriginal.value = true
   try {
@@ -229,8 +234,8 @@ const downloadOriginal = async () => {
     const link = document.createElement('a')
     link.href = url
     const extension =
+      photoDownloadExtension(props.photo) ||
       extensionByMimeType[blob.type.toLowerCase()] ||
-      originalUrl.split('.').pop() ||
       'jpg'
     link.download = `${props.photo.title || 'photo'}.${extension}`
     document.body.appendChild(link)
@@ -480,7 +485,7 @@ defineShortcuts({
                         variant="ghost"
                         icon="tabler:download"
                         :loading="downloadingOriginal"
-                        :disabled="!photo.originalUrl"
+                        :disabled="!photoDownloadUrl(photo)"
                         :aria-label="
                           $t('ui.action.share.actions.downloadOriginalImage')
                         "

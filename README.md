@@ -19,7 +19,7 @@ Memora is a Go rewrite of [HoshinoSuzumi/ChronoFrame](https://github.com/Hoshino
 
 - Masonry wall, albums, search, filters, reactions, and per-photo metadata editing
 - Map view with MapLibre, Mapbox, or AMap; automatic reverse geocoding
-- JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, and Live/Motion Photos (HEIC is converted to JPEG on upload)
+- JPEG, PNG, WebP, GIF, BMP, TIFF, HEIC/HEIF, JPEG XL, and Live/Motion Photos (HEIC is converted to JPEG on upload; JPEG XL keeps its original and shows a JPEG copy)
 - Local disk, S3-compatible object storage, or OpenList
 - Background queue for thumbnails, metadata, and location with retry
 - Six UI languages, light/dark themes, installable PWA
