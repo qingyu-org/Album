@@ -2494,92 +2494,102 @@ onUnmounted(() => {
                   fileTrailingButton: 'text-neutral-400 hover:text-error-500',
                 }"
               />
-
-              <UFormField
-                :label="$t('dashboard.photos.albumSelection.label')"
-                :description="$t('dashboard.photos.albumSelection.description')"
-              >
-                <USelectMenu
-                  v-model="selectedUploadAlbumId"
-                  :items="albumOptions"
-                  value-key="value"
-                  label-key="label"
-                  :loading="isLoadingPhotoAlbums"
-                  :search-input="photoAlbums.length > 6"
-                  class="w-full"
-                  :placeholder="$t('dashboard.photos.albumSelection.placeholder')"
-                />
-              </UFormField>
-
-              <UCard
-                variant="soft"
-                class="border border-neutral-200/80 dark:border-neutral-800/80"
-              >
-                <div class="flex items-start justify-between gap-4">
-                  <div class="space-y-1">
-                    <p
-                      class="text-sm font-medium text-neutral-800 dark:text-neutral-100"
-                    >
-                      {{
-                        $t(
-                          'dashboard.photos.slideover.options.eraseLocation.label',
-                        )
-                      }}
-                    </p>
-                    <p class="text-xs text-neutral-500 dark:text-neutral-400">
-                      {{
-                        $t(
-                          'dashboard.photos.slideover.options.eraseLocation.description',
-                        )
-                      }}
-                    </p>
-                  </div>
-                  <USwitch v-model="uploadEraseLocationEnabled" />
-                </div>
-              </UCard>
             </div>
           </template>
 
           <template #footer>
-            <div
-              class="flex w-full flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div
-                class="flex flex-col gap-1 text-sm text-neutral-500 dark:text-neutral-400"
-              >
-                <span>{{
-                  hasSelectedFiles
-                    ? selectedFilesSummary
-                    : $t('dashboard.photos.slideover.footer.noSelection')
-                }}</span>
-              </div>
-              <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-                <UButton
+            <div class="flex w-full flex-col gap-4">
+              <!--
+                The options sit in the footer, not under the file list: a large
+                selection turns the dropzone into a list tall enough to push the
+                album and erase-location controls out of view, right where the
+                person is about to confirm the upload.
+              -->
+              <div class="flex w-full flex-col gap-4">
+                <UFormField
+                  :label="$t('dashboard.photos.albumSelection.label')"
+                  :description="$t('dashboard.photos.albumSelection.description')"
+                >
+                  <USelectMenu
+                    v-model="selectedUploadAlbumId"
+                    :items="albumOptions"
+                    value-key="value"
+                    label-key="label"
+                    :loading="isLoadingPhotoAlbums"
+                    :search-input="photoAlbums.length > 6"
+                    class="w-full"
+                    :placeholder="$t('dashboard.photos.albumSelection.placeholder')"
+                  />
+                </UFormField>
+
+                <UCard
                   variant="soft"
-                  color="neutral"
-                  class="w-full sm:w-auto"
-                  :disabled="isSubmittingUpload || !hasSelectedFiles"
-                  @click="clearSelectedFiles"
+                  class="border border-neutral-200/80 dark:border-neutral-800/80"
                 >
-                  {{ $t('dashboard.photos.slideover.buttons.clear') }}
-                </UButton>
-                <UButton
-                  color="primary"
-                  size="lg"
-                  class="w-full sm:w-auto"
-                  icon="tabler:upload"
-                  :disabled="isSubmittingUpload || !hasSelectedFiles"
-                  :loading="isSubmittingUpload"
-                  @click="handleUpload"
+                  <div class="flex items-start justify-between gap-4">
+                    <div class="space-y-1">
+                      <p
+                        class="text-sm font-medium text-neutral-800 dark:text-neutral-100"
+                      >
+                        {{
+                          $t(
+                            'dashboard.photos.slideover.options.eraseLocation.label',
+                          )
+                        }}
+                      </p>
+                      <p class="text-xs text-neutral-500 dark:text-neutral-400">
+                        {{
+                          $t(
+                            'dashboard.photos.slideover.options.eraseLocation.description',
+                          )
+                        }}
+                      </p>
+                    </div>
+                    <USwitch v-model="uploadEraseLocationEnabled" />
+                  </div>
+                </UCard>
+              </div>
+
+              <div
+                class="flex w-full flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div
+                  class="flex flex-col gap-1 text-sm text-neutral-500 dark:text-neutral-400"
                 >
-                  {{
+                  <span>{{
                     hasSelectedFiles
-                      ? $t('dashboard.photos.slideover.buttons.upload', {
-                          count: selectedFiles.length,
-                        })
-                      : $t('dashboard.photos.buttons.upload')
-                  }}
-                </UButton>
+                      ? selectedFilesSummary
+                      : $t('dashboard.photos.slideover.footer.noSelection')
+                  }}</span>
+                </div>
+                <div class="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                  <UButton
+                    variant="soft"
+                    color="neutral"
+                    class="w-full sm:w-auto"
+                    :disabled="isSubmittingUpload || !hasSelectedFiles"
+                    @click="clearSelectedFiles"
+                  >
+                    {{ $t('dashboard.photos.slideover.buttons.clear') }}
+                  </UButton>
+                  <UButton
+                    color="primary"
+                    size="lg"
+                    class="w-full sm:w-auto"
+                    icon="tabler:upload"
+                    :disabled="isSubmittingUpload || !hasSelectedFiles"
+                    :loading="isSubmittingUpload"
+                    @click="handleUpload"
+                  >
+                    {{
+                      hasSelectedFiles
+                        ? $t('dashboard.photos.slideover.buttons.upload', {
+                            count: selectedFiles.length,
+                          })
+                        : $t('dashboard.photos.buttons.upload')
+                    }}
+                  </UButton>
+                </div>
               </div>
             </div>
           </template>
