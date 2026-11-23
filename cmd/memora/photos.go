@@ -265,7 +265,7 @@ func isImageStorageKey(key string) bool {
 	// .hif is the same HEIF container that the upload whitelist accepts and the
 	// conversion step decodes, so it has to count as an image here as well.
 	switch strings.ToLower(filepath.Ext(key)) {
-	case ".avif", ".bmp", ".gif", ".heic", ".heif", ".hif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp":
+	case ".avif", ".bmp", ".gif", ".heic", ".heif", ".hif", ".jpeg", ".jpg", ".jxl", ".png", ".tif", ".tiff", ".webp":
 		return true
 	default:
 		return false
@@ -363,6 +363,7 @@ func (a *App) checkDuplicate(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "results": results, "duplicatesFound": duplicates, "summary": map[string]any{"title": "Duplicate check completed", "message": "Duplicate check completed"}})
 }
+
 // photoTimeline answers the one question the dashboard's calendar asks — how
 // many photos were taken on each day — as a single grouped query.
 //
@@ -822,8 +823,13 @@ func (a *App) deletePhoto(w http.ResponseWriter, r *http.Request, id string) {
 		_ = a.storage.Delete(r.Context(), liveVideo)
 	}
 	// Uploads made before HEIC conversion replaced the original kept both
-	// files, and the row still points at the HEIC, so clear the JPEG too.
+	// files, and the row still points at the HEIC, so clear the JPEG too. A
+	// JPEG XL upload is the opposite case: the row points at the original and
+	// the derived JPEG beside it has to go with it.
 	lowerKey := strings.ToLower(key)
+	if strings.HasSuffix(lowerKey, ".jxl") {
+		_ = a.storage.Delete(r.Context(), key+".jpeg")
+	}
 	for _, ext := range []string{".heic", ".heif", ".hif"} {
 		if strings.HasSuffix(lowerKey, ext) {
 			jpegKey := key[:len(key)-len(ext)] + ".jpeg"

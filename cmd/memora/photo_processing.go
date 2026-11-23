@@ -15,9 +15,13 @@ import (
 )
 
 type processedPhoto struct {
-	raw         []byte
-	image       []byte
-	jpegKey     string
+	raw   []byte
+	image []byte
+	// jpegKey is a converted copy that replaces the upload (HEIC/HEIF).
+	jpegKey string
+	// displayKey is a derived JPEG kept beside an original that browsers
+	// cannot draw (JPEG XL); the upload itself stays the stored original.
+	displayKey  string
 	width       int
 	height      int
 	object      Object
@@ -40,7 +44,7 @@ func (a *App) preprocessPhoto(ctx context.Context, key string, raw []byte) (proc
 	case ".heic", ".heif", ".hif":
 		// The converted JPEG becomes the only stored copy, so the metadata has
 		// to travel with it and the source object is dropped by the caller.
-		converted, err := a.heicToJPEG(ctx, raw, ext)
+		converted, err := a.convertPhotoToJPEG(ctx, raw, ext)
 		if err != nil {
 			return processedPhoto{}, fmt.Errorf("convert %s: %w", ext, err)
 		}
@@ -55,6 +59,21 @@ func (a *App) preprocessPhoto(ctx context.Context, key string, raw []byte) (proc
 		result.image = converted
 		result.jpegKey = object.Key
 		result.object = object
+	case ".jxl":
+		// JPEG XL is a photographer's format and browsers draw it unevenly, so
+		// the original is kept and a JPEG beside it is what the gallery shows.
+		// Download original still returns the .jxl file.
+		converted, err := a.convertPhotoToJPEG(ctx, raw, ext)
+		if err != nil {
+			return processedPhoto{}, fmt.Errorf("convert %s: %w", ext, err)
+		}
+		displayKey := key + ".jpeg"
+		object, err := a.storage.Create(ctx, displayKey, converted, "image/jpeg")
+		if err != nil {
+			return processedPhoto{}, fmt.Errorf("store derived jpeg: %w", err)
+		}
+		result.image = converted
+		result.displayKey = object.Key
 	case ".bmp":
 		converted, err := ffmpegJPEGContext(ctx, a.cfg.FFmpeg, raw)
 		if err != nil {
@@ -82,14 +101,15 @@ func ffmpegJPEGContext(ctx context.Context, ffmpeg string, data []byte) ([]byte,
 	return runCommandOutput(ctx, cmd, maxToolOutputBytes)
 }
 
-// heicToJPEG decodes a HEIC/HEIF upload into JPEG and carries the source
-// metadata across to it.
+// convertPhotoToJPEG decodes a HEIC/HEIF or JPEG XL upload into JPEG and
+// carries the source metadata across to it.
 //
-// Unlike the formats above, HEIC cannot be piped: FFmpeg's HEIF demuxer has to
-// seek to reach the image item, and answers "Not yet implemented in FFmpeg" on
-// non-seekable input. The upload is therefore staged in a temporary file.
-func (a *App) heicToJPEG(ctx context.Context, raw []byte, ext string) ([]byte, error) {
-	dir, err := os.MkdirTemp("", "memora-heic-")
+// Unlike the formats above, these cannot be piped. FFmpeg's HEIF demuxer has
+// to seek to reach the image item and answers "Not yet implemented in FFmpeg"
+// on non-seekable input, and the JPEG XL path needs the source on disk for the
+// metadata transfer anyway. The upload is therefore staged in a temporary file.
+func (a *App) convertPhotoToJPEG(ctx context.Context, raw []byte, ext string) ([]byte, error) {
+	dir, err := os.MkdirTemp("", "memora-convert-")
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +130,7 @@ func (a *App) heicToJPEG(ctx context.Context, raw []byte, ext string) ([]byte, e
 	if err := a.transferPhotoMetadata(ctx, source, target); err != nil {
 		// The photo is still usable: the database records the metadata read
 		// from the original, so only a later EXIF reindex would come up empty.
-		a.logs.Add("queue", fmt.Sprintf("heic metadata transfer failed for %s: %v", filepath.Base(source), err))
+		a.logs.Add("queue", fmt.Sprintf("metadata transfer failed for %s: %v", filepath.Base(source), err))
 	}
 	return os.ReadFile(target)
 }

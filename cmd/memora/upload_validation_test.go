@@ -54,3 +54,24 @@ func TestUploadAcceptsHeifSequenceTypes(t *testing.T) {
 		}
 	}
 }
+
+// JPEG XL is an image the backend converts for display, and browsers either
+// declare image/jxl or hand the file over with no type at all.
+func TestUploadAcceptsJPEGXL(t *testing.T) {
+	for _, contentType := range []string{"image/jxl", "application/octet-stream"} {
+		if !uploadMIMEAllowed(contentType, "photos/wall.jxl") {
+			t.Fatalf("expected %s with a .jxl key to be accepted", contentType)
+		}
+	}
+}
+
+func TestUploadStoresJPEGXL(t *testing.T) {
+	app := newTestApp(t)
+	recorder := httptest.NewRecorder()
+	request := adminRequest(t, app, http.MethodPut, "/api/photos/upload?key=photos/wall.jxl", []byte("jxl payload"))
+	request.Header.Set("Content-Type", "image/jxl")
+	app.ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("expected the JPEG XL upload to be accepted, got %d: %s", recorder.Code, recorder.Body.String())
+	}
+}

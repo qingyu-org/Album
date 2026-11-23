@@ -7,8 +7,11 @@ import (
 
 // The registered HEIF family also covers the -sequence variants, which a client
 // reports for burst files. The dashboard accepts those uploads by extension, so
-// the default whitelist has to accept the declared types as well.
-const defaultUploadMIMEs = "image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/heic,image/heif,image/heic-sequence,image/heif-sequence,video/mp4"
+// the default whitelist has to accept the declared types as well. JPEG XL is
+// listed because a browser that knows the format reports image/jxl, and one
+// that does not sends an empty type that the extension fallback resolves to the
+// same value.
+const defaultUploadMIMEs = "image/jpeg,image/png,image/webp,image/gif,image/bmp,image/tiff,image/heic,image/heif,image/heic-sequence,image/heif-sequence,image/jxl,video/mp4"
 
 // uploadContentTypes maps the extensions the app accepts to the type a browser
 // reports for them. Browsers regularly have no type at all for HEIC/HEIF and
@@ -22,6 +25,7 @@ var uploadContentTypes = map[string]string{
 	".hif":  "image/heif",
 	".jpeg": "image/jpeg",
 	".jpg":  "image/jpeg",
+	".jxl":  "image/jxl",
 	".mov":  "video/quicktime",
 	".mp4":  "video/mp4",
 	".png":  "image/png",
