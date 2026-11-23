@@ -85,3 +85,51 @@ func TestJPEGXLUploadKeepsTheOriginalAndStoresADisplayJPEG(t *testing.T) {
 		t.Fatalf("the display copy shares a name space it cannot share: %q", processed.displayKey)
 	}
 }
+
+// The row has to point `originalUrl` at the derived JPEG while `storageKey`
+// stays the uploaded original, because that is the key both reprocessing and
+// "Download original" read back.
+func TestJPEGXLPhotoRowKeepsTheOriginalKey(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg is not available")
+	}
+	exiftool, err := exec.LookPath("exiftool")
+	if err != nil {
+		t.Skip("exiftool is not available")
+	}
+	dir := t.TempDir()
+	source := filepath.Join(dir, "wall.jxl")
+	makeJPEGXL(t, ffmpeg, source)
+	raw, err := os.ReadFile(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app := newTestApp(t)
+	app.cfg.FFmpeg = ffmpeg
+	app.cfg.ExifTool = exiftool
+	const key = "photos/wall.jxl"
+	if _, err := app.storage.Create(context.Background(), key, raw, "image/jxl"); err != nil {
+		t.Fatal(err)
+	}
+
+	task := &Task{ID: 1, Payload: map[string]any{"type": "photo", "storageKey": key}}
+	if err := app.processPhoto(context.Background(), task); err != nil {
+		t.Fatalf("processPhoto: %v", err)
+	}
+
+	var storageKey, originalURL string
+	if err := app.db.QueryRow(`SELECT storage_key,original_url FROM photos WHERE id=?`, safePhotoID(key)).Scan(&storageKey, &originalURL); err != nil {
+		t.Fatal(err)
+	}
+	if storageKey != key {
+		t.Fatalf("storage_key = %q, want the uploaded original %q", storageKey, key)
+	}
+	if !strings.HasSuffix(originalURL, key+".jpeg") {
+		t.Fatalf("original_url = %q, want the derived JPEG beside %q", originalURL, key)
+	}
+	if _, err := app.storage.Get(context.Background(), key+".jpeg"); err != nil {
+		t.Fatalf("the derived JPEG named by the row is missing: %v", err)
+	}
+}
