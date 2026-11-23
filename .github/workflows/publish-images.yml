@@ -18,8 +18,11 @@ permissions:
 
 env:
   GHCR_REGISTRY: ghcr.io
-  GHCR_USERNAME: liushen-fork
-  IMAGE: ghcr.io/liushen-fork/memora
+  # The project moved from LiuShen-Fork/Memora to qingyu-org/Album. GHCR names
+  # the package after the repository, so the image address changed with it; the
+  # old address stops receiving releases.
+  GHCR_USERNAME: qingyu-org
+  IMAGE: ghcr.io/qingyu-org/album
 
 jobs:
   # On its own so a wrong version number fails in seconds instead of after an
@@ -63,6 +66,22 @@ jobs:
           fi
           if [[ ! -s release-notes.md ]]; then
             echo '- Maintenance release' > release-notes.md
+          fi
+
+          # A notice that belongs to exactly one release: it is shown when this
+          # run introduces the notice file, and skipped once a published tag
+          # already carries it. The image move needs that kind of announcement,
+          # and this way nobody has to remember to delete the file afterwards.
+          notice=.github/image-move-notice.md
+          if [[ -f "$notice" ]] && { [[ -z "$previous_tag" ]] || ! git cat-file -e "${previous_tag}:${notice}" 2>/dev/null; }; then
+            {
+              cat "$notice"
+              echo
+              echo '## Changes'
+              echo
+              cat release-notes.md
+            } > release-notes.next
+            mv release-notes.next release-notes.md
           fi
 
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"

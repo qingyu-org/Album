@@ -48,7 +48,7 @@ root，或者替换了 entrypoint。此时请从实际镜像中读取数字 ID�
 UID/GID：
 
 ```bash
-docker run --rm --entrypoint id ghcr.io/liushen-fork/memora:1.1.2 memora
+docker run --rm --entrypoint id ghcr.io/qingyu-org/album:1.1.2 memora
 # 示例输出：uid=100(memora) gid=101(memora)
 sudo chown -R 100:101 data
 ```
@@ -94,7 +94,7 @@ docker rm chronoframe-rc4
 
 docker run -d --name memora -p 3000:3000 \
   -v "$(pwd)/data:/app/data" --env-file .env \
-  ghcr.io/liushen-fork/memora:1.1.2
+  ghcr.io/qingyu-org/album:1.1.2
 ```
 
 如果使用源码，请在 ChronoFrame 仓库中先执行 `pnpm install`，再设置
@@ -172,7 +172,7 @@ docker compose logs -f memora
 当前版本镜像为：
 
 ```text
-ghcr.io/liushen-fork/memora:1.1.2
+ghcr.io/qingyu-org/album:1.1.2
 ```
 
 只修改镜像名称或标签，保留原有的 volumes、环境变量和 `./data:/app/data` 挂载。生产

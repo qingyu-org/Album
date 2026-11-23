@@ -72,12 +72,12 @@ export default defineConfig({
     ],
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/LiuShen-Fork/Memora' },
+      { icon: 'github', link: 'https://github.com/qingyu-org/Album' },
     ],
 
     editLink: {
       pattern:
-        'https://github.com/LiuShen-Fork/Memora/edit/main/docs/:path',
+        'https://github.com/qingyu-org/Album/edit/main/docs/:path',
       text: 'Edit this page on GitHub',
     },
 

@@ -54,7 +54,7 @@ entrypoint. Resolve the numeric IDs from the image rather than assuming a fixed
 UID/GID:
 
 ```bash
-docker run --rm --entrypoint id ghcr.io/liushen-fork/memora:1.1.2 memora
+docker run --rm --entrypoint id ghcr.io/qingyu-org/album:1.1.2 memora
 # Example output: uid=100(memora) gid=101(memora)
 sudo chown -R 100:101 data
 ```
@@ -104,7 +104,7 @@ docker rm chronoframe-rc4
 
 docker run -d --name memora -p 3000:3000 \
   -v "$(pwd)/data:/app/data" --env-file .env \
-  ghcr.io/liushen-fork/memora:1.1.2
+  ghcr.io/qingyu-org/album:1.1.2
 ```
 
 The RC4 image normally starts its migration before the Nuxt server. If you use
@@ -198,7 +198,7 @@ For Compose, only change the image name or tag; keep the existing volumes and
 environment settings. The current release image is:
 
 ```text
-ghcr.io/liushen-fork/memora:1.1.2
+ghcr.io/qingyu-org/album:1.1.2
 ```
 
 The Go server does not need Node.js, Nitro, Drizzle, or a manual migration

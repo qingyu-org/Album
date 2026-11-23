@@ -29,7 +29,7 @@ Memora 是用 Go 重写的 [HoshinoSuzumi/ChronoFrame](https://github.com/Hoshin
 ```bash
 docker run -d --name memora -p 3000:3000 \
   -v "$(pwd)/data:/app/data" \
-  ghcr.io/liushen-fork/memora:latest
+  ghcr.io/qingyu-org/album:latest
 ```
 
 或者用 Compose：
@@ -37,7 +37,7 @@ docker run -d --name memora -p 3000:3000 \
 ```yaml
 services:
   memora:
-    image: ghcr.io/liushen-fork/memora:latest
+    image: ghcr.io/qingyu-org/album:latest
     container_name: memora
     restart: unless-stopped
     ports:

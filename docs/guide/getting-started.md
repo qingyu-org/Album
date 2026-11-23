@@ -27,10 +27,10 @@ The documentation is still being written; some sections may be incomplete.
 
 Use the published image on GitHub Container Registry:
 
-#### [GitHub Container Registry (GHCR)](https://github.com/LiuShen-Fork/Memora/pkgs/container/memora)
+#### [GitHub Container Registry (GHCR)](https://github.com/qingyu-org/Album/pkgs/container/album)
 
 ```bash
-docker pull ghcr.io/liushen-fork/memora:latest
+docker pull ghcr.io/qingyu-org/album:latest
 ```
 
 ### Create `.env`
@@ -111,7 +111,7 @@ docker run -d \
   -p 3000:3000 \
   -v "$(pwd)/data:/app/data" \
   --env-file .env \
-  ghcr.io/liushen-fork/memora:latest
+  ghcr.io/qingyu-org/album:latest
 ```
 
 The container starts as root only long enough to make `data/` writable by its
@@ -126,7 +126,7 @@ Create `docker-compose.yml`:
 ```yaml
 services:
   memora:
-    image: ghcr.io/liushen-fork/memora:latest
+    image: ghcr.io/qingyu-org/album:latest
     container_name: memora
     restart: unless-stopped
     ports:
@@ -209,7 +209,7 @@ server {
 ```yaml
 services:
   memora:
-    image: ghcr.io/liushen-fork/memora:latest
+    image: ghcr.io/qingyu-org/album:latest
     container_name: memora
     restart: unless-stopped
     volumes:

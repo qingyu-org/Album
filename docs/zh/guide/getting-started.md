@@ -27,10 +27,10 @@
 
 我们推荐使用托管在 GHCR 的预构建 Docker 镜像进行部署：
 
-#### [GitHub Container Registry (GHCR)](https://github.com/LiuShen-Fork/Memora/pkgs/container/memora)
+#### [GitHub Container Registry (GHCR)](https://github.com/qingyu-org/Album/pkgs/container/album)
 
 ```bash
-docker pull ghcr.io/liushen-fork/memora:latest
+docker pull ghcr.io/qingyu-org/album:latest
 ```
 
 ### 创建配置文件
@@ -103,7 +103,7 @@ NUXT_OAUTH_GITHUB_CLIENT_SECRET=
 #### 快速启动
 
 ```bash
-docker run -d --name memora -p 3000:3000 -v $(pwd)/data:/app/data --env-file .env ghcr.io/liushen-fork/memora:latest
+docker run -d --name memora -p 3000:3000 -v $(pwd)/data:/app/data --env-file .env ghcr.io/qingyu-org/album:latest
 ```
 
 容器只会在启动前短暂以 root 运行，把 `data/` 的所有者改为镜像内的非 root 用户
@@ -119,7 +119,7 @@ docker run -d --name memora -p 3000:3000 -v $(pwd)/data:/app/data --env-file .en
 ```yaml
 services:
   memora:
-    image: ghcr.io/liushen-fork/memora:latest
+    image: ghcr.io/qingyu-org/album:latest
     container_name: memora
     restart: unless-stopped
     ports:
@@ -216,7 +216,7 @@ server {
 ```yaml
 services:
   memora:
-    image: ghcr.io/liushen-fork/memora:latest
+    image: ghcr.io/qingyu-org/album:latest
     container_name: memora
     restart: unless-stopped
     volumes:

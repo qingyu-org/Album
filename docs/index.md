@@ -16,7 +16,7 @@ hero:
       link: /guide/getting-started
     - theme: alt
       text: View on GitHub
-      link: https://github.com/LiuShen-Fork/Memora
+      link: https://github.com/qingyu-org/Album
     - theme: alt
       text: View Demo
       link: https://lens.bh8.ga
@@ -50,9 +50,9 @@ Here are some well-running Memora instances built by developers and community me
 
 ## 💬 Community Support
 
-- **GitHub Issues**: [Report Issues](https://github.com/LiuShen-Fork/Memora/issues)
-- **GitHub Discussions**: [Discussions](https://github.com/LiuShen-Fork/Memora/discussions)
+- **GitHub Issues**: [Report Issues](https://github.com/qingyu-org/Album/issues)
+- **GitHub Discussions**: [Discussions](https://github.com/qingyu-org/Album/discussions)
 
 ## 📄 License
 
-Memora is open source under the [MIT License](https://github.com/LiuShen-Fork/Memora/blob/main/LICENSE), welcome to use and contribute freely. This project is a hard fork based on [ChronoFrame](https://github.com/HoshinoSuzumi/chronoframe).
+Memora is open source under the [MIT License](https://github.com/qingyu-org/Album/blob/main/LICENSE), welcome to use and contribute freely. This project is a hard fork based on [ChronoFrame](https://github.com/HoshinoSuzumi/chronoframe).

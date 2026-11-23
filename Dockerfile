@@ -54,7 +54,7 @@ ARG MEMORA_VERSION=dev
 LABEL org.opencontainers.image.title="Memora" \
     org.opencontainers.image.version="$MEMORA_VERSION" \
     org.opencontainers.image.description="Self-hosted photo gallery with EXIF, maps and Live Photos" \
-    org.opencontainers.image.source="https://github.com/LiuShen-Fork/Memora" \
+    org.opencontainers.image.source="https://github.com/qingyu-org/Album" \
     org.opencontainers.image.licenses="MIT"
 WORKDIR /app
 
