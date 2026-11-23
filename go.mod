@@ -1,4 +1,4 @@
-module github.com/LiuShen-Fork/Memora
+module github.com/qingyu-org/Album
 
 go 1.25.0
 

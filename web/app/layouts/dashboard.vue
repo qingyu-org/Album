@@ -260,19 +260,19 @@ const handleLogin = () => {
               />
             </UTooltip>
             <UTooltip
-              text="LiuShen-Fork/Memora"
+              text="qingyu-org/Album"
               ignore-non-keyboard-focus
             >
               <UButton
                 icon="tabler:brand-github"
-                to="https://github.com/LiuShen-Fork/Memora"
+                to="https://github.com/qingyu-org/Album"
                 target="_blank"
                 rel="noopener noreferrer"
                 color="neutral"
                 variant="ghost"
                 square
                 class="size-8 shrink-0 rounded-full p-0"
-                aria-label="LiuShen-Fork/Memora"
+                aria-label="qingyu-org/Album"
               />
             </UTooltip>
           </div>

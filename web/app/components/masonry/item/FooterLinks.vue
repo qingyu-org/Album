@@ -25,7 +25,7 @@ const { links } = useSocialLinks()
  * 站点胶囊最右边，可以是项目仓库，也可以是备案号——设置里填了自定义
  * 文案或链接就按设置的来。
  */
-const defaultFooterLinkUrl = 'https://github.com/LiuShen-Fork/Memora'
+const defaultFooterLinkUrl = 'https://github.com/qingyu-org/Album'
 const customFooterLinkText = computed(() =>
   String(getSetting('app:footerLinkText') || '').trim(),
 )
