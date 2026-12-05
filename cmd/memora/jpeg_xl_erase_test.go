@@ -104,6 +104,34 @@ func TestErasingAJXLPhotoCleansItsViewerCopy(t *testing.T) {
 	}
 }
 
+// The upload queue erases metadata before creating the JPEG XL viewer copy;
+// that path must not recreate a copy carrying the original GPS tags.
+func TestAnErasedJXLUploadCreatesACleanViewerCopy(t *testing.T) {
+	ffmpeg, exiftool, raw := jxlFixtureWithLocation(t)
+	app := newTestApp(t)
+	app.cfg.FFmpeg = ffmpeg
+	app.cfg.ExifTool = exiftool
+	const key = "photos/upload-gps.jxl"
+	if _, err := app.storage.Create(context.Background(), key, raw, "image/jxl"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.processPhoto(context.Background(), &Task{ID: 1, Payload: map[string]any{
+		"type":          "photo",
+		"storageKey":    key,
+		"eraseLocation": true,
+	}}); err != nil {
+		t.Fatalf("processPhoto: %v", err)
+	}
+
+	display, err := app.storage.Get(context.Background(), key+".jpeg")
+	if err != nil {
+		t.Fatalf("viewer copy is missing: %v", err)
+	}
+	if hasLocationIn(t, exiftool, display, ".jpeg") {
+		t.Fatal("the viewer copy created by an erased upload kept the location")
+	}
+}
+
 func hasLocationIn(t *testing.T, exiftool string, data []byte, ext string) bool {
 	t.Helper()
 	tags, err := readExifContext(context.Background(), exiftool, data, ext)
