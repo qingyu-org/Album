@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // A location can live outside EXIF's GPS block: editors write it into XMP, and
@@ -132,8 +133,86 @@ func (s *staleRewriteStorage) SignedURL(context.Context, string, string) (string
 func (s *staleRewriteStorage) Prefix() string { return "" }
 
 func TestARewriteStorageDidNotKeepFailsTheTask(t *testing.T) {
-	app := &App{storage: &staleRewriteStorage{kept: []byte("old bytes")}, logs: NewLogBuffer()}
+	app := newTestApp(t)
+	app.storage = &staleRewriteStorage{kept: []byte("old bytes")}
 	if err := app.storeVerifiedOriginal(context.Background(), "photos/photo.jpg", []byte("erased bytes")); err == nil {
 		t.Fatal("a rewrite the provider did not keep was reported as done")
+	}
+}
+
+// The revision a download address carries has to change on every rewrite.
+// Whole-second timestamps are not enough: an upload erase and a manual one can
+// land in the same second, and the second address would then still name the
+// bytes from before.
+func TestRevisionTimestampDistinguishesRewritesWithinASecond(t *testing.T) {
+	base := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	first := revisionTimestamp(base)
+	second := revisionTimestamp(base.Add(time.Microsecond))
+	if first == second {
+		t.Fatalf("two rewrites in one second share the revision %q", first)
+	}
+}
+
+func TestEveryEraseAdvancesTheOriginalRevision(t *testing.T) {
+	exiftool, err := exec.LookPath("exiftool")
+	if err != nil {
+		t.Skip("exiftool is not available")
+	}
+	dir := t.TempDir()
+	source := filepath.Join(dir, "photo.jpg")
+	writeTestJPEG(t, source, 8, 8)
+	if out, err := exec.Command(exiftool, "-overwrite_original", "-quiet",
+		"-GPSLatitude=31.2", "-GPSLongitude=121.4",
+		"-GPSLatitudeRef=N", "-GPSLongitudeRef=E", source).CombinedOutput(); err != nil {
+		t.Fatalf("prepare the original: %v: %s", err, out)
+	}
+	data, err := os.ReadFile(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	app := newTestApp(t)
+	app.cfg.ExifTool = exiftool
+	const key = "photos/gps.jpg"
+	if _, err := app.storage.Create(context.Background(), key, data, "image/jpeg"); err != nil {
+		t.Fatal(err)
+	}
+	insertAccessPhoto(t, app, "gps", map[string]string{"storage_key": key})
+	if _, err := app.db.Exec(`UPDATE photos SET last_modified=? WHERE id='gps'`, "2026-01-01T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+
+	readRevision := func() string {
+		var value string
+		if err := app.db.QueryRow(`SELECT last_modified FROM photos WHERE id='gps'`).Scan(&value); err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+
+	if err := app.erasePhotoLocation(context.Background(), "gps", key, data); err != nil {
+		t.Fatalf("first erase: %v", err)
+	}
+	first := readRevision()
+	if first == "2026-01-01T00:00:00Z" {
+		t.Fatal("the first erase did not advance the revision")
+	}
+	if _, err := time.Parse(time.RFC3339Nano, first); err != nil {
+		t.Fatalf("first revision %q is not a timestamp: %v", first, err)
+	}
+
+	stored, err := app.storage.Get(context.Background(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := app.erasePhotoLocation(context.Background(), "gps", key, stored); err != nil {
+		t.Fatalf("second erase: %v", err)
+	}
+	second := readRevision()
+	if second == first {
+		t.Fatalf("a second rewrite kept the revision %q", first)
+	}
+	if _, err := time.Parse(time.RFC3339Nano, second); err != nil {
+		t.Fatalf("second revision %q is not a timestamp: %v", second, err)
 	}
 }

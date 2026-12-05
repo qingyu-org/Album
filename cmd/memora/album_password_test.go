@@ -437,8 +437,10 @@ func TestAdminBypassesAlbumPasswords(t *testing.T) {
 	if media.Code != http.StatusOK {
 		t.Fatalf("admin media status = %d", media.Code)
 	}
-	if cache := media.Header().Get("Cache-Control"); cache != mediaCacheControl(false) {
-		t.Fatalf("admin media cache-control = %q", cache)
+	// The administrator may read the locked photo, but the response is still
+	// about media held back for a password and must not enter a shared cache.
+	if cache := media.Header().Get("Cache-Control"); cache != "private, no-store" {
+		t.Fatalf("admin media cache-control = %q, want private, no-store", cache)
 	}
 }
 

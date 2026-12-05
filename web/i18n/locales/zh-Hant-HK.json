@@ -622,6 +622,7 @@
         "thumbnailAlt": "相片縮圖"
       },
       "actions": {
+        "more": "更多操作",
         "reprocess": "重新處理",
         "refreshLocation": "重新取得城市",
         "eraseLocationInfo": "抹除位置資訊",

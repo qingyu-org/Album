@@ -622,6 +622,7 @@
         "thumbnailAlt": "写真サムネイル"
       },
       "actions": {
+        "more": "その他の操作",
         "reprocess": "再処理",
         "refreshLocation": "都市情報を再取得",
         "eraseLocationInfo": "位置情報を抹消",

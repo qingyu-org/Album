@@ -696,6 +696,7 @@
         "thumbnailAlt": "照片缩略图"
       },
       "actions": {
+        "more": "更多操作",
         "reprocess": "重新处理",
         "refreshLocation": "重新获取城市",
         "eraseLocationInfo": "抹除位置信息",

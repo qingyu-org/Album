@@ -164,8 +164,8 @@ func TestTheJPEGXLOriginalIsServedOnlyThroughItsCurrentPhoto(t *testing.T) {
 	if public.Code != http.StatusOK {
 		t.Fatalf("public original status = %d, want 200", public.Code)
 	}
-	if cache := public.Header().Get("Cache-Control"); cache != mediaCacheControl(true) {
-		t.Fatalf("public original cache-control = %q, want %q", cache, mediaCacheControl(true))
+	if cache := public.Header().Get("Cache-Control"); cache != mediaCacheControl(true, true) {
+		t.Fatalf("public original cache-control = %q, want %q", cache, mediaCacheControl(true, true))
 	}
 	if admin := get("/image/"+key, true); admin.Code != http.StatusOK {
 		t.Fatalf("admin original status = %d, want 200", admin.Code)

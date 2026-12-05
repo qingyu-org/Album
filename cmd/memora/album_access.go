@@ -381,70 +381,76 @@ func (a *App) restrictedPhotoIDs(ctx context.Context) (map[string]bool, error) {
 	return ids, rows.Err()
 }
 
-// mediaAccess answers whether a media request may be served, and whether the
-// answer depended on who is asking.
+// mediaAccess answers whether a media request may be served, whether the
+// answer depended on who is asking, and whether the object is an original that
+// the server rewrites in place.
 //
-// The second value is what decides the cache headers. A photo that anybody may
-// see is immutable and safe for a shared cache to keep; a photo that is held
-// back for a password must not be, because the next visitor behind the same
-// cache would otherwise be handed it without ever proving anything.
-func (a *App) mediaAccess(r *http.Request, key string) (allowed, restricted bool) {
+// The three answers are deliberately separate. An administrator may read
+// everything, but that says nothing about whether the response may be shared
+// or kept: a photo held back for a password must not enter a shared cache even
+// for an administrator, and an original whose bytes can change under the same
+// key must never be published as immutable. The last value is decided by the
+// object's identity — the exact stored upload key of a photo — not by who is
+// asking or by the file extension, so a derived thumbnail or display copy
+// keeps its long cache.
+func (a *App) mediaAccess(r *http.Request, key string) (allowed, restricted, rewritable bool) {
 	access := a.albumAccessFor(r)
-	if access.admin {
-		return true, false
-	}
 	normalized := normalizeAccessKey(key)
-	// A JPEG XL original is the one media object kept under its upload key and
-	// rewritten in place when its location is erased. It is reachable only
-	// while that exact key is the stored original of a current photo, and then
-	// under the same album rules as the rest of that photo's media. A key left
-	// behind by a photo that has since been replaced or converted is not media
-	// the gallery owns any more, so it is not served. Because those bytes can
-	// change, the answer also stays out of shared caches instead of being
-	// published as immutable.
-	if isJPEGXLKey(normalized) {
-		ids, err := a.photoIDsForStorageKey(r.Context(), normalized)
-		if err != nil || len(ids) == 0 {
-			return false, true
-		}
-		memberships, err := a.albumMembershipsForPhotos(r.Context(), ids)
-		if err != nil {
-			return false, true
-		}
-		for _, id := range ids {
-			if a.photoAccessDenied(access, memberships[id]) {
-				return false, true
-			}
-		}
-		return true, true
-	}
 	ids, err := a.photoIDsForAccessKey(r.Context(), normalized)
-	if err != nil || len(ids) == 0 {
+	if err != nil {
+		return false, false, false
+	}
+	// The access-key index already narrowed the candidates by this spelling;
+	// this exact comparison is what distinguishes the upload key (rewritable)
+	// from a thumbnail, display copy or Live Photo video (derived, immutable).
+	originalIDs, err := a.photoIDsForStorageKey(r.Context(), normalized, ids)
+	if err != nil {
+		return false, false, false
+	}
+	rewritable = len(originalIDs) > 0
+	if isJPEGXLKey(normalized) {
+		// A JPEG XL original is kept under its upload key and rewritten in
+		// place. Only a key that is still the stored original of a current
+		// photo names media the gallery owns; an object left behind by a
+		// replaced photo is not served to a visitor. Administrators keep their
+		// storage access, but the response stays out of shared caches.
+		rewritable = true
+		if len(originalIDs) == 0 {
+			return access.admin, true, true
+		}
+		ids = originalIDs
+	}
+	if len(ids) == 0 {
 		// No indexed photo answers to this key, so no album rule applies to it.
-		return true, false
+		return true, false, rewritable
 	}
 	memberships, err := a.albumMembershipsForPhotos(r.Context(), ids)
 	if err != nil {
-		return false, false
+		return false, false, rewritable
 	}
 	for _, id := range ids {
-		albums := memberships[id]
-		for _, album := range albums {
+		for _, album := range memberships[id] {
 			if album.hidden || album.locked() {
 				restricted = true
 			}
 		}
-		if a.photoAccessDenied(access, albums) {
-			return false, restricted
+	}
+	if access.admin {
+		return true, restricted, rewritable
+	}
+	for _, id := range ids {
+		if a.photoAccessDenied(access, memberships[id]) {
+			return false, restricted, rewritable
 		}
 	}
-	return true, restricted
+	return true, restricted, rewritable
 }
 
-// mediaCacheControl is applied to every media response. See mediaAccess for why
-// a restricted answer is not cacheable.
-func mediaCacheControl(restricted bool) string {
-	if restricted {
+// mediaCacheControl is applied to every media response. See mediaAccess for
+// why a restricted answer is not cacheable and why a rewritable original is
+// not published as immutable.
+func mediaCacheControl(restricted, rewritable bool) string {
+	if restricted || rewritable {
 		return "private, no-store"
 	}
 	return "public, max-age=31536000, immutable"

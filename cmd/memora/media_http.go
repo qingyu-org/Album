@@ -23,7 +23,7 @@ func (a *App) serveStorage(w http.ResponseWriter, r *http.Request) {
 	}
 	s := a.storage.(*LocalStorage)
 	key := strings.TrimPrefix(r.URL.Path, "/storage/")
-	allowed, restricted := a.mediaAccess(r, key)
+	allowed, restricted, rewritable := a.mediaAccess(r, key)
 	if !allowed {
 		errorJSON(w, 404, "Photo not found")
 		return
@@ -47,7 +47,7 @@ func (a *App) serveStorage(w http.ResponseWriter, r *http.Request) {
 	etag := fmt.Sprintf(`W/"%d-%d"`, st.Size(), st.ModTime().UnixNano())
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Last-Modified", st.ModTime().UTC().Format(http.TimeFormat))
-	w.Header().Set("Cache-Control", mediaCacheControl(restricted))
+	w.Header().Set("Cache-Control", mediaCacheControl(restricted, rewritable))
 	w.Header().Set("Accept-Ranges", "bytes")
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
@@ -62,12 +62,12 @@ func safePath(base, p string) bool {
 }
 func (a *App) serveImage(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimPrefix(r.URL.Path, "/image/")
-	allowed, restricted := a.mediaAccess(r, key)
+	allowed, restricted, rewritable := a.mediaAccess(r, key)
 	if !allowed {
 		errorJSON(w, http.StatusNotFound, "Photo not found")
 		return
 	}
-	cacheControl := mediaCacheControl(restricted)
+	cacheControl := mediaCacheControl(restricted, rewritable)
 	mediaCtx, cancel := a.mediaContext(r.Context())
 	defer cancel()
 	if streamStorage, ok := a.storage.(ReaderStorage); ok {
@@ -135,7 +135,7 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(target, "/storage/") || strings.HasPrefix(target, "/image/") {
 		accessKey = strings.TrimPrefix(strings.TrimPrefix(target, "/storage/"), "/image/")
 	}
-	allowed, restricted := a.mediaAccess(r, accessKey)
+	allowed, restricted, _ := a.mediaAccess(r, accessKey)
 	if !allowed {
 		errorJSON(w, http.StatusNotFound, "Photo not found")
 		return
@@ -206,7 +206,7 @@ func (a *App) writeThumbnail(w http.ResponseWriter, r *http.Request, data []byte
 		sourceType = http.DetectContentType(data)
 	}
 	w.Header().Set("Content-Type", sourceType)
-	w.Header().Set("Cache-Control", mediaCacheControl(restricted))
+	w.Header().Set("Cache-Control", mediaCacheControl(restricted, false))
 	_, _ = w.Write(data)
 }
 func urlPathUnescape(v string) (string, error) { return url.PathUnescape(v) }

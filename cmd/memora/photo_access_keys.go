@@ -121,12 +121,25 @@ func (a *App) photoIDsForAccessKey(ctx context.Context, key string) ([]string, e
 	return ids, rows.Err()
 }
 
-// photoIDsForStorageKey lists the photos whose stored original is exactly this
-// key. Unlike photoIDsForAccessKey it does not accept a thumbnail, display copy
-// or any other spelling: it answers "which photo does this original belong to
-// right now?".
-func (a *App) photoIDsForStorageKey(ctx context.Context, key string) ([]string, error) {
-	rows, err := a.db.QueryContext(ctx, `SELECT id FROM photos WHERE storage_key=?`, key)
+// photoIDsForStorageKey narrows the photos behind one access key to those
+// whose stored original is exactly this key. Unlike photoIDsForAccessKey it
+// does not accept a thumbnail, display copy or any other spelling: it answers
+// "which photo does this original belong to right now?".
+//
+// The candidates come from the access-key index, so this is a lookup by
+// primary key and an exact comparison rather than a scan of every photo's
+// storage key on each media request.
+func (a *App) photoIDsForStorageKey(ctx context.Context, key string, candidates []string) ([]string, error) {
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(candidates)), ",")
+	args := make([]any, 0, len(candidates)+1)
+	for _, id := range candidates {
+		args = append(args, id)
+	}
+	args = append(args, key)
+	rows, err := a.db.QueryContext(ctx, `SELECT id FROM photos WHERE id IN (`+placeholders+`) AND storage_key=?`, args...)
 	if err != nil {
 		return nil, err
 	}

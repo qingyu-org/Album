@@ -22,6 +22,15 @@ const emit = defineEmits<{
 }>()
 
 const dayjs = useDayjs()
+const { t } = useI18n()
+
+// Every card has its own menu, so the trigger needs a name that says which
+// photo it belongs to; an icon-only button is indistinguishable in the
+// accessibility tree from the other nineteen.
+const actionsLabel = (photo: Photo) =>
+  `${t('dashboard.photos.actions.more')}: ${
+    photo.title || t('dashboard.photos.table.cells.unknown')
+  }`
 
 const aspectRatio = (photo: Photo) => {
   if (photo.aspectRatio) return photo.aspectRatio
@@ -124,6 +133,8 @@ const toggle = (photo: Photo, event: MouseEvent) => {
                 color="neutral"
                 size="xs"
                 icon="tabler:dots-vertical"
+                :aria-label="actionsLabel(photo)"
+                :title="actionsLabel(photo)"
               />
             </UDropdownMenu>
           </div>

@@ -93,12 +93,20 @@ export function useViewerScrollLock() {
 
   const acquire = () => {
     if (typeof document === 'undefined') return
-    if (!lock) lock = createScrollLock(readEnvironment())
+    // A lock that is still held means this is not a new opening; re-reading
+    // now would see the padding the lock itself added and pad it twice.
+    if (lock?.isLocked()) return
+    // Read the page as it is at this opening. The gallery may have grown, the
+    // window may have been resized and the scrollbar may have come or gone
+    // since the last time the viewer was open, so the previous snapshot is
+    // discarded rather than reused.
+    lock = createScrollLock(readEnvironment())
     lock.acquire()
   }
 
   const release = () => {
     lock?.release()
+    lock = null
   }
 
   return { acquire, release }

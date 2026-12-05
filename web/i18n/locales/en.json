@@ -696,6 +696,7 @@
         "thumbnailAlt": "Photo Thumbnail"
       },
       "actions": {
+        "more": "More actions",
         "reprocess": "Reprocess",
         "refreshLocation": "Re-fetch City",
         "eraseLocationInfo": "Erase location info",

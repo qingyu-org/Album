@@ -46,3 +46,18 @@ test('the saved name keeps the stored original extension', () => {
     'jpg',
   )
 })
+
+test('two rewrites within one second still get different addresses', () => {
+  const first = photoDownloadUrl({
+    storageKey: 'photos/wall.jpg',
+    originalUrl: '',
+    lastModified: '2026-12-06T10:00:00.000000001Z',
+  })
+  const second = photoDownloadUrl({
+    storageKey: 'photos/wall.jpg',
+    originalUrl: '',
+    lastModified: '2026-12-06T10:00:00.000000002Z',
+  })
+
+  assert.notEqual(first, second)
+})

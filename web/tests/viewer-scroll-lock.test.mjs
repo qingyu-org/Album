@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   createScrollLock,
   scrollLockPadding,
+  useViewerScrollLock,
 } from '../app/composables/useViewerScrollLock.ts'
 
 const environment = (overrides = {}) => {
@@ -84,4 +85,83 @@ test('a page whose width is already reserved is not padded', () => {
 
   assert.equal(body.style.overflow, 'hidden')
   assert.equal(body.style.paddingRight, '')
+})
+
+// The composable reads the page at each opening. A gallery can grow, the
+// window can be resized and the scrollbar can come or go between two openings,
+// so a snapshot from the first one must not be reused for the second.
+const installDom = ({
+  viewportWidth,
+  documentWidth,
+  paddingRight,
+  supportsGutter = false,
+}) => {
+  const body = {
+    style: { overflow: '', paddingRight },
+    computedPaddingRight: Number.parseFloat(paddingRight) || 0,
+  }
+  globalThis.document = {
+    body,
+    documentElement: { clientWidth: documentWidth },
+  }
+  globalThis.window = { innerWidth: viewportWidth }
+  globalThis.getComputedStyle = () => ({ paddingRight })
+  globalThis.CSS = { supports: () => supportsGutter }
+  return body
+}
+
+const removeDom = () => {
+  delete globalThis.document
+  delete globalThis.window
+  delete globalThis.getComputedStyle
+  delete globalThis.CSS
+}
+
+test('reopening the viewer reads the layout again instead of the first snapshot', () => {
+  const body = installDom({
+    viewportWidth: 1200,
+    documentWidth: 1185,
+    paddingRight: '6px',
+  })
+  const lock = useViewerScrollLock()
+
+  lock.acquire()
+  assert.equal(body.style.overflow, 'hidden')
+  assert.equal(body.style.paddingRight, '21px')
+  // A second acquire while the lock is held must not pad twice.
+  lock.acquire()
+  assert.equal(body.style.paddingRight, '21px')
+
+  lock.release()
+  assert.equal(body.style.overflow, '')
+  assert.equal(body.style.paddingRight, '6px')
+
+  // The scrollbar is gone by the second opening.
+  globalThis.document.documentElement.clientWidth = 1200
+  globalThis.window.innerWidth = 1200
+  lock.acquire()
+  assert.equal(body.style.paddingRight, '6px')
+  lock.release()
+  assert.equal(body.style.paddingRight, '6px')
+
+  removeDom()
+})
+
+test('a gutter browser is not padded on the first or a later opening', () => {
+  const body = installDom({
+    viewportWidth: 1200,
+    documentWidth: 1185,
+    paddingRight: '6px',
+    supportsGutter: true,
+  })
+  const lock = useViewerScrollLock()
+
+  lock.acquire()
+  assert.equal(body.style.paddingRight, '6px')
+  lock.release()
+  lock.acquire()
+  assert.equal(body.style.paddingRight, '6px')
+  lock.release()
+
+  removeDom()
 })

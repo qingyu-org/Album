@@ -113,7 +113,10 @@ func (a *App) storeVerifiedOriginal(ctx context.Context, key string, data []byte
 	if _, err := a.storage.Create(ctx, key, data, contentType); err != nil {
 		return err
 	}
-	stored, err := a.storage.Get(ctx, key)
+	// readStorageBytes keeps the read within the configured media limit and
+	// streams ReaderStorage instead of asking a remote provider to load the
+	// whole object into memory a second time.
+	stored, err := a.readStorageBytes(ctx, key)
 	if err != nil {
 		return fmt.Errorf("read back rewritten original: %w", err)
 	}
@@ -639,4 +642,12 @@ func mergeExif(source, updates map[string]any) map[string]any {
 	return merged
 }
 
-func metadataTimestamp() string { return time.Now().UTC().Format(time.RFC3339) }
+// revisionTimestamp is the value written after an original is rewritten. It
+// keeps sub-second precision because a whole second is long enough for two
+// rewrites to share it; a download address keyed on a second would then keep
+// pointing at the bytes from before the later one.
+func revisionTimestamp(now time.Time) string {
+	return now.UTC().Format(time.RFC3339Nano)
+}
+
+func metadataTimestamp() string { return revisionTimestamp(time.Now()) }
