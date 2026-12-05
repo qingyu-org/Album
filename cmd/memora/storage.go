@@ -137,22 +137,43 @@ func (t *s3EvidenceTransport) RoundTrip(req *http.Request) (*http.Response, erro
 	}
 	named := strings.TrimSpace(resp.Header.Get("X-Minio-Error-Code")) != ""
 	if resp.Body != nil && !named {
-		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		resp.Body = io.NopCloser(io.MultiReader(bytes.NewReader(body), resp.Body))
-		named = readErr == nil && s3ErrorBodyNamesCode(body)
+		original := resp.Body
+		prefix, readErr := io.ReadAll(io.LimitReader(original, 64<<10))
+		resp.Body = &s3ReplayBody{reader: io.MultiReader(bytes.NewReader(prefix), original), body: original}
+		named = readErr == nil && s3ErrorBodyNamesCode(prefix)
 	}
 	evidence.record(named)
 	return resp, nil
 }
 
+// s3ReplayBody serves the bytes the transport peeked at first, then continues
+// with the original response body. Close must reach the original body so the
+// provider connection is released even when the peek consumed it to EOF.
+type s3ReplayBody struct {
+	reader io.Reader
+	body   io.ReadCloser
+}
+
+func (b *s3ReplayBody) Read(p []byte) (int, error) { return b.reader.Read(p) }
+func (b *s3ReplayBody) Close() error               { return b.body.Close() }
+
 func s3ErrorBodyNamesCode(body []byte) bool {
-	var envelope struct {
-		Code string `xml:"Code"`
+	decoder := xml.NewDecoder(bytes.NewReader(body))
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return false
+		}
+		start, ok := token.(xml.StartElement)
+		if !ok || start.Name.Local != "Code" {
+			continue
+		}
+		var code string
+		if err := decoder.DecodeElement(&code, &start); err != nil {
+			return false
+		}
+		return strings.TrimSpace(code) != ""
 	}
-	if len(bytes.TrimSpace(body)) == 0 || xml.Unmarshal(body, &envelope) != nil {
-		return false
-	}
-	return strings.TrimSpace(envelope.Code) != ""
 }
 
 type Storage interface {
