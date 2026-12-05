@@ -33,10 +33,13 @@ var externalHTTPClient = &http.Client{Timeout: 30 * time.Second}
 // without treating transient provider failures as missing media.
 var ErrStorageNotFound = errors.New("storage object not found")
 
-// storageNotFound turns a provider's definite "this object does not exist"
-// answer into ErrStorageNotFound, so every caller makes the same decision.
-// Permission, network and corrupt-read failures are returned unchanged: a
-// missing object may be skipped, a failing provider may not.
+// storageNotFound turns a provider's definite, object-level "this object does
+// not exist" answer into ErrStorageNotFound, so every caller makes the same
+// decision. Only an explicit object-missing code qualifies: a bare 404, a
+// synthesized NotFound, or NoSuchBucket may describe a missing bucket, a
+// misrouted request or a provider fault, and callers delete photo and album
+// references on this sentinel. Permission, network and corrupt-read failures
+// are returned unchanged for the same reason.
 func storageNotFound(err error) error {
 	if err == nil {
 		return nil
@@ -47,10 +50,7 @@ func storageNotFound(err error) error {
 	var response minio.ErrorResponse
 	if errors.As(err, &response) {
 		switch response.Code {
-		case "NoSuchKey", "NoSuchObject", "NotFound":
-			return fmt.Errorf("%w: %v", ErrStorageNotFound, err)
-		}
-		if response.StatusCode == http.StatusNotFound {
+		case "NoSuchKey", "NoSuchObject", "NoSuchVersion":
 			return fmt.Errorf("%w: %v", ErrStorageNotFound, err)
 		}
 	}
@@ -441,8 +441,10 @@ func (s *OpenListStorage) responseError(operation, path string, resp *http.Respo
 		message = "no response body"
 	}
 	log.Printf("[storage/openlist] %s %s failed: %s (%s)", operation, path, resp.Status, message)
+	// A bare 404 may be a misrouted base URL rather than a missing file; only
+	// the provider's explicit file-not-found answer counts as object-missing.
 	lowerMessage := strings.ToLower(message)
-	if resp.StatusCode == http.StatusNotFound || strings.Contains(lowerMessage, "filenotfound") || strings.Contains(lowerMessage, "object not found") || strings.Contains(lowerMessage, "file is notfound") {
+	if strings.Contains(lowerMessage, "filenotfound") || strings.Contains(lowerMessage, "object not found") || strings.Contains(lowerMessage, "file is notfound") || strings.Contains(lowerMessage, "file not found") {
 		return fmt.Errorf("%w: openlist %s: %s: %s", ErrStorageNotFound, operation, resp.Status, message)
 	}
 	return fmt.Errorf("openlist %s: %s: %s", operation, resp.Status, message)

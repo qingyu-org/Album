@@ -113,6 +113,22 @@ func TestOpenListMissingObjectSkipsRawURLFallback(t *testing.T) {
 	}
 }
 
+// A 404 from a base URL that routes to something else is not an object-level
+// answer. Treating it as missing would let a misconfigured base URL clear
+// photo rows on every request.
+func TestOpenListRoute404IsNotObjectMissing(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	storage := &OpenListStorage{baseURL: server.URL, root: "photos", token: "token"}
+	_, _, err := storage.Open(context.Background(), "photo.jpg")
+	if err == nil || errors.Is(err, ErrStorageNotFound) {
+		t.Fatalf("Open() error = %v, want a non-missing provider error", err)
+	}
+}
+
 func TestOpenListMissingObjectIsNotRetryable(t *testing.T) {
 	app := newTestApp(t)
 	result, err := app.db.Exec(`INSERT INTO pipeline_queue(payload,max_attempts,status) VALUES('{}',3,'in-stages')`)

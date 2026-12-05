@@ -227,7 +227,7 @@ func (a *App) removeMissingPhotoReference(key string) {
 	for i, candidate := range candidates {
 		args[i] = candidate
 	}
-	rows, err := a.db.Query(`SELECT id,storage_key,thumbnail_key,live_photo_video_key FROM photos WHERE storage_key IN (`+placeholders+`) OR thumbnail_key IN (`+placeholders+`) OR live_photo_video_key IN (`+placeholders+`)`, append(append(append([]any{}, args...), args...), args...)...)
+	rows, err := a.db.Query(`SELECT id,COALESCE(storage_key,''),COALESCE(thumbnail_key,''),COALESCE(live_photo_video_key,'') FROM photos WHERE storage_key IN (`+placeholders+`) OR thumbnail_key IN (`+placeholders+`) OR live_photo_video_key IN (`+placeholders+`)`, append(append(append([]any{}, args...), args...), args...)...)
 	if err != nil {
 		return
 	}
