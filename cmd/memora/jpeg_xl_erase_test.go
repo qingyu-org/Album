@@ -163,7 +163,7 @@ func jxlFixtureWithLocation(t *testing.T) (ffmpeg, exiftool string, raw []byte) 
 	}
 	jxl := filepath.Join(dir, "wall.jxl")
 	if out, err := exec.Command(ffmpeg, "-hide_banner", "-loglevel", "error", "-y",
-		"-i", source, "-c:v", "libjxl", jxl).CombinedOutput(); err != nil {
+		"-i", source, "-map_metadata", "0", "-c:v", "libjxl", jxl).CombinedOutput(); err != nil {
 		t.Fatalf("encode JPEG XL: %v: %s", err, out)
 	}
 	raw, err = os.ReadFile(jxl)
