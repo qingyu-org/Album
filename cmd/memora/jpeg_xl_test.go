@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -131,5 +133,70 @@ func TestJPEGXLPhotoRowKeepsTheOriginalKey(t *testing.T) {
 	}
 	if _, err := app.storage.Get(context.Background(), key+".jpeg"); err != nil {
 		t.Fatalf("the derived JPEG named by the row is missing: %v", err)
+	}
+}
+
+// A JPEG XL original is the file both "Download original" and a later location
+// erase work on, so it is served only while it is the exact stored original of
+// a current photo, and then under that photo's album rules. A key a replaced
+// photo left behind no longer names anything the gallery owns, and because the
+// bytes can change, an answer is never published as an immutable cache entry.
+func TestTheJPEGXLOriginalIsServedOnlyThroughItsCurrentPhoto(t *testing.T) {
+	app := newTestApp(t)
+	const key = "photos/wall.jxl"
+	if _, err := app.storage.Create(context.Background(), key, []byte("jxl bytes"), "image/jxl"); err != nil {
+		t.Fatal(err)
+	}
+	insertAccessPhoto(t, app, "wall", map[string]string{"storage_key": key})
+
+	get := func(target string, admin bool) *httptest.ResponseRecorder {
+		t.Helper()
+		response := httptest.NewRecorder()
+		request := anonymous(http.MethodGet, target, nil)
+		if admin {
+			request = adminRequest(t, app, http.MethodGet, target, nil)
+		}
+		app.ServeHTTP(response, request)
+		return response
+	}
+
+	public := get("/image/"+key, false)
+	if public.Code != http.StatusOK {
+		t.Fatalf("public original status = %d, want 200", public.Code)
+	}
+	if cache := public.Header().Get("Cache-Control"); cache != mediaCacheControl(true) {
+		t.Fatalf("public original cache-control = %q, want %q", cache, mediaCacheControl(true))
+	}
+	if admin := get("/image/"+key, true); admin.Code != http.StatusOK {
+		t.Fatalf("admin original status = %d, want 200", admin.Code)
+	}
+
+	// An object can outlive the row that named it. Knowing its address must not
+	// be enough to download a version the gallery no longer publishes.
+	if _, err := app.storage.Create(context.Background(), "photos/old.jxl", []byte("old bytes"), "image/jxl"); err != nil {
+		t.Fatal(err)
+	}
+	if stale := get("/image/photos/old.jxl", false); stale.Code != http.StatusNotFound {
+		t.Fatalf("stale original status = %d, want 404", stale.Code)
+	}
+	if admin := get("/image/photos/old.jxl", true); admin.Code != http.StatusOK {
+		t.Fatalf("admin stale original status = %d, want 200", admin.Code)
+	}
+
+	// The same key follows the album rules: a hidden album takes it out of
+	// reach even though the object is still on disk.
+	result, err := app.db.Exec(`INSERT INTO albums(title,is_hidden) VALUES('Hidden',1)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	albumID, err := result.LastInsertId()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.db.Exec(`INSERT INTO album_photos(album_id,photo_id,position) VALUES(?,?,?)`, albumID, "wall", 1); err != nil {
+		t.Fatal(err)
+	}
+	if hidden := get("/image/"+key, false); hidden.Code != http.StatusNotFound {
+		t.Fatalf("hidden original status = %d, want 404", hidden.Code)
 	}
 }

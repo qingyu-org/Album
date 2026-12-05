@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -97,6 +98,29 @@ func (a *App) eraseLocationMetadata(ctx context.Context, key string, data []byte
 		return nil, errors.New("location erasure left GPS metadata behind")
 	}
 	return updated, nil
+}
+
+// storeVerifiedOriginal puts a rewritten original back under its own key and
+// reads it again. A provider that reports a successful write but still hands
+// out the old bytes would otherwise leave a photo whose gallery entry claims a
+// location was removed while the downloadable original still carries it, so
+// the mismatch fails the task instead of being marked done.
+func (a *App) storeVerifiedOriginal(ctx context.Context, key string, data []byte) error {
+	contentType := mime.TypeByExtension(filepath.Ext(key))
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	if _, err := a.storage.Create(ctx, key, data, contentType); err != nil {
+		return err
+	}
+	stored, err := a.storage.Get(ctx, key)
+	if err != nil {
+		return fmt.Errorf("read back rewritten original: %w", err)
+	}
+	if !bytes.Equal(stored, data) {
+		return errors.New("storage did not keep the rewritten original")
+	}
+	return nil
 }
 
 // hasLocationMetadata reports whether a metadata read still carries a
@@ -591,7 +615,7 @@ func (a *App) erasePhotoLocation(ctx context.Context, id, key string, data []byt
 		return err
 	}
 	if !bytes.Equal(updated, data) {
-		if _, err := a.storage.Create(ctx, key, updated, "application/octet-stream"); err != nil {
+		if err := a.storeVerifiedOriginal(ctx, key, updated); err != nil {
 			return err
 		}
 	}

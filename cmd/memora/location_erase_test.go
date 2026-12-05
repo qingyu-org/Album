@@ -109,3 +109,31 @@ func TestStripGPSRemovesEveryGroup(t *testing.T) {
 		}
 	}
 }
+
+// A provider can acknowledge a write and still read back the old bytes. The
+// task must fail in that case: the row would otherwise say the location was
+// removed while the downloadable original kept it.
+type staleRewriteStorage struct{ kept []byte }
+
+func (s *staleRewriteStorage) Create(context.Context, string, []byte, string) (Object, error) {
+	return Object{}, nil
+}
+func (s *staleRewriteStorage) Get(context.Context, string) ([]byte, error) {
+	return s.kept, nil
+}
+func (s *staleRewriteStorage) Delete(context.Context, string) error { return nil }
+func (s *staleRewriteStorage) Meta(context.Context, string) (Object, error) {
+	return Object{}, nil
+}
+func (s *staleRewriteStorage) PublicURL(string) string { return "" }
+func (s *staleRewriteStorage) SignedURL(context.Context, string, string) (string, error) {
+	return "", nil
+}
+func (s *staleRewriteStorage) Prefix() string { return "" }
+
+func TestARewriteStorageDidNotKeepFailsTheTask(t *testing.T) {
+	app := &App{storage: &staleRewriteStorage{kept: []byte("old bytes")}, logs: NewLogBuffer()}
+	if err := app.storeVerifiedOriginal(context.Background(), "photos/photo.jpg", []byte("erased bytes")); err == nil {
+		t.Fatal("a rewrite the provider did not keep was reported as done")
+	}
+}

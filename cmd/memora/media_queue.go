@@ -225,7 +225,7 @@ func (a *App) processPhoto(ctx context.Context, t *Task) error {
 			return rewriteErr
 		}
 		if !bytes.Equal(updated, raw) {
-			if _, rewriteErr = a.storage.Create(ctx, key, updated, mime.TypeByExtension(filepath.Ext(key))); rewriteErr != nil {
+			if rewriteErr = a.storeVerifiedOriginal(ctx, key, updated); rewriteErr != nil {
 				return rewriteErr
 			}
 		}

@@ -10,14 +10,23 @@ import type { Photo } from '~~/shared/types/domain'
  * browser could not display.
  */
 export function photoDownloadUrl(
-  photo: Pick<Photo, 'storageKey' | 'originalUrl'>,
+  photo: Pick<Photo, 'storageKey' | 'originalUrl'> &
+    Partial<Pick<Photo, 'lastModified' | 'fileSize'>>,
 ): string | undefined {
   const key =
     typeof photo.storageKey === 'string'
       ? photo.storageKey.trim().replace(/^\/+/, '')
       : ''
   if (key) {
-    return '/image/' + key.split('/').map(encodeURIComponent).join('/')
+    const url = '/image/' + key.split('/').map(encodeURIComponent).join('/')
+    // The stored original is rewritten in place when its metadata changes (a
+    // location erase, for one). The revision is the photo row's own timestamp,
+    // so a browser or CDN that cached the previous bytes asks for a new address
+    // instead of handing them out again. It names a version, not a permission.
+    const revision =
+      photo.lastModified ||
+      (photo.fileSize != null ? String(photo.fileSize) : '')
+    return revision ? `${url}?v=${encodeURIComponent(revision)}` : url
   }
   return typeof photo.originalUrl === 'string' && photo.originalUrl
     ? photo.originalUrl

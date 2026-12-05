@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 )
 
@@ -118,4 +119,32 @@ func (a *App) photoIDsForAccessKey(ctx context.Context, key string) ([]string, e
 		ids = append(ids, id)
 	}
 	return ids, rows.Err()
+}
+
+// photoIDsForStorageKey lists the photos whose stored original is exactly this
+// key. Unlike photoIDsForAccessKey it does not accept a thumbnail, display copy
+// or any other spelling: it answers "which photo does this original belong to
+// right now?".
+func (a *App) photoIDsForStorageKey(ctx context.Context, key string) ([]string, error) {
+	rows, err := a.db.QueryContext(ctx, `SELECT id FROM photos WHERE storage_key=?`, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// isJPEGXLKey reports whether a media key names a JPEG XL original. JPEG XL is
+// the one upload whose file is kept under its own key and rewritten in place
+// later; the gallery draws a derived JPEG beside it.
+func isJPEGXLKey(key string) bool {
+	return strings.EqualFold(filepath.Ext(key), ".jxl")
 }

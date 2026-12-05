@@ -393,7 +393,32 @@ func (a *App) mediaAccess(r *http.Request, key string) (allowed, restricted bool
 	if access.admin {
 		return true, false
 	}
-	ids, err := a.photoIDsForAccessKey(r.Context(), normalizeAccessKey(key))
+	normalized := normalizeAccessKey(key)
+	// A JPEG XL original is the one media object kept under its upload key and
+	// rewritten in place when its location is erased. It is reachable only
+	// while that exact key is the stored original of a current photo, and then
+	// under the same album rules as the rest of that photo's media. A key left
+	// behind by a photo that has since been replaced or converted is not media
+	// the gallery owns any more, so it is not served. Because those bytes can
+	// change, the answer also stays out of shared caches instead of being
+	// published as immutable.
+	if isJPEGXLKey(normalized) {
+		ids, err := a.photoIDsForStorageKey(r.Context(), normalized)
+		if err != nil || len(ids) == 0 {
+			return false, true
+		}
+		memberships, err := a.albumMembershipsForPhotos(r.Context(), ids)
+		if err != nil {
+			return false, true
+		}
+		for _, id := range ids {
+			if a.photoAccessDenied(access, memberships[id]) {
+				return false, true
+			}
+		}
+		return true, true
+	}
+	ids, err := a.photoIDsForAccessKey(r.Context(), normalized)
 	if err != nil || len(ids) == 0 {
 		// No indexed photo answers to this key, so no album rule applies to it.
 		return true, false
