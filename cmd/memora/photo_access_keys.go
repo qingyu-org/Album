@@ -155,6 +155,40 @@ func (a *App) photoIDsForStorageKey(ctx context.Context, key string, candidates 
 	return ids, rows.Err()
 }
 
+// photoIDsForOriginalURL narrows the candidates to photos whose viewer copy —
+// the address stored as original_url — is this key. A JPEG XL viewer copy is
+// rewritten when a location is erased, so its responses cannot be immutable
+// even though it is derived media.
+func (a *App) photoIDsForOriginalURL(ctx context.Context, key string, candidates []string) ([]string, error) {
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(candidates)), ",")
+	args := make([]any, 0, len(candidates)+2)
+	for _, id := range candidates {
+		args = append(args, id)
+	}
+	args = append(args, key, key, key, key)
+	rows, err := a.db.QueryContext(ctx, `SELECT id FROM photos WHERE id IN (`+placeholders+`) AND (
+		ltrim(original_url,'/')=? OR original_url=?
+		OR (original_url LIKE '/storage/%' AND ltrim(substr(original_url,10),'/')=?)
+		OR (original_url LIKE '/image/%' AND ltrim(substr(original_url,8),'/')=?)
+	)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // isJPEGXLKey reports whether a media key names a JPEG XL original. JPEG XL is
 // the one upload whose file is kept under its own key and rewritten in place
 // later; the gallery draws a derived JPEG beside it.

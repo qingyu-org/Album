@@ -211,6 +211,7 @@ func (a *App) processPhoto(ctx context.Context, t *Task) error {
 		return errors.New("empty photo")
 	}
 	erase := false
+	eraseRewrote := false
 	if value, explicit := t.Payload["eraseLocation"].(bool); explicit {
 		erase = value
 	} else {
@@ -228,6 +229,7 @@ func (a *App) processPhoto(ctx context.Context, t *Task) error {
 			if rewriteErr = a.storeVerifiedOriginal(ctx, key, updated); rewriteErr != nil {
 				return rewriteErr
 			}
+			eraseRewrote = true
 		}
 		raw = updated
 	}
@@ -302,6 +304,13 @@ func (a *App) processPhoto(ctx context.Context, t *Task) error {
 	last := processed.object.ModTime.UTC().Format(time.RFC3339)
 	if processed.object.ModTime.IsZero() {
 		last = time.Now().UTC().Format(time.RFC3339)
+	}
+	// An upload erase rewrote the original in place. A provider can report the
+	// same whole-second modification time for the old and the new bytes, which
+	// would leave the download address unchanged; the rewrite time is the
+	// revision then.
+	if eraseRewrote {
+		last = revisionTimestamp(time.Now())
 	}
 	var latValue, lonValue any
 	if hasGPS {

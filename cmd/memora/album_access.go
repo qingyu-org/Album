@@ -402,12 +402,20 @@ func (a *App) mediaAccess(r *http.Request, key string) (allowed, restricted, rew
 	}
 	// The access-key index already narrowed the candidates by this spelling;
 	// this exact comparison is what distinguishes the upload key (rewritable)
-	// from a thumbnail, display copy or Live Photo video (derived, immutable).
+	// from a thumbnail or Live Photo video (derived, immutable).
 	originalIDs, err := a.photoIDsForStorageKey(r.Context(), normalized, ids)
 	if err != nil {
 		return false, false, false
 	}
-	rewritable = len(originalIDs) > 0
+	// A JPEG XL photo's viewer copy is the derived `.jxl.jpeg` named by
+	// originalUrl. A location erase rewrites it too, so it is not immutable
+	// either, even though it is derived. Thumbnails are never rewritten and
+	// keep their long cache.
+	displayIDs, err := a.photoIDsForOriginalURL(r.Context(), normalized, ids)
+	if err != nil {
+		return false, false, false
+	}
+	rewritable = len(originalIDs) > 0 || len(displayIDs) > 0
 	if isJPEGXLKey(normalized) {
 		// A JPEG XL original is kept under its upload key and rewritten in
 		// place. Only a key that is still the stored original of a current

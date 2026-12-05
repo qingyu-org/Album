@@ -622,6 +622,29 @@ func (a *App) erasePhotoLocation(ctx context.Context, id, key string, data []byt
 			return err
 		}
 	}
+	// A JPEG XL upload keeps its original, and the gallery draws a derived
+	// JPEG beside it. That copy was made with the original's metadata,
+	// coordinates included, and is downloadable through originalUrl; leaving
+	// it untouched would hand out the location the erase just removed. Clean
+	// it in place too, and fail the task if the cleaned bytes are not what
+	// storage keeps.
+	if isJPEGXLKey(key) {
+		displayKey := key + ".jpeg"
+		display, readErr := a.readStorageBytes(ctx, displayKey)
+		if readErr == nil {
+			cleaned, eraseErr := a.eraseLocationMetadata(ctx, displayKey, display)
+			if eraseErr != nil {
+				return eraseErr
+			}
+			if !bytes.Equal(cleaned, display) {
+				if err := a.storeVerifiedOriginal(ctx, displayKey, cleaned); err != nil {
+					return err
+				}
+			}
+		} else if !errors.Is(readErr, ErrStorageNotFound) {
+			return fmt.Errorf("read JPEG XL display copy: %w", readErr)
+		}
+	}
 	exif, _ := extractExifContext(ctx, a.cfg.ExifTool, updated, filepath.Ext(key))
 	_, err = a.db.Exec(`UPDATE photos SET latitude=NULL,longitude=NULL,country=NULL,city=NULL,location_name=NULL,exif=?,last_modified=? WHERE id=?`, jsonValue(stripGPS(exif)), metadataTimestamp(), id)
 	return err

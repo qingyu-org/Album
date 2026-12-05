@@ -41,12 +41,18 @@ func TestRewritableOriginalsAreNeverPublishedAsImmutable(t *testing.T) {
 	cases := []struct{ path, cache, body string }{
 		{"/image/photos/plain.jpg", private, "plain original"},
 		{"/storage/photos/plain.jpg", private, "plain original"},
+		{"/thumb/photos/plain.jpg", private, ""},
 		{"/image/photos/wall.jxl", private, "jxl original"},
 		{"/storage/photos/wall.jxl", private, "jxl original"},
+		{"/thumb/photos/wall.jxl", private, ""},
 		{"/image/photos/thumbs/plain.webp", immutable, "plain thumbnail"},
 		{"/storage/photos/thumbs/plain.webp", immutable, "plain thumbnail"},
-		{"/image/photos/wall.jxl.jpeg", immutable, "jxl display copy"},
-		{"/storage/photos/wall.jxl.jpeg", immutable, "jxl display copy"},
+		{"/thumb/photos/thumbs/plain.webp", immutable, ""},
+		// The viewer copy of a JPEG XL photo is rewritten by a location
+		// erase, so it is not immutable either.
+		{"/image/photos/wall.jxl.jpeg", private, "jxl display copy"},
+		{"/storage/photos/wall.jxl.jpeg", private, "jxl display copy"},
+		{"/thumb/photos/wall.jxl.jpeg", private, ""},
 	}
 	for _, tc := range cases {
 		for _, admin := range []bool{false, true} {
@@ -66,8 +72,10 @@ func TestRewritableOriginalsAreNeverPublishedAsImmutable(t *testing.T) {
 			if got := response.Header().Get("Cache-Control"); got != tc.cache {
 				t.Fatalf("%s %s cache-control = %q, want %q", who, tc.path, got, tc.cache)
 			}
-			if got := response.Body.String(); got != tc.body {
-				t.Fatalf("%s %s body = %q, want %q", who, tc.path, got, tc.body)
+			if tc.body != "" {
+				if got := response.Body.String(); got != tc.body {
+					t.Fatalf("%s %s body = %q, want %q", who, tc.path, got, tc.body)
+				}
 			}
 		}
 	}

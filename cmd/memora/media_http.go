@@ -135,7 +135,7 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(target, "/storage/") || strings.HasPrefix(target, "/image/") {
 		accessKey = strings.TrimPrefix(strings.TrimPrefix(target, "/storage/"), "/image/")
 	}
-	allowed, restricted, _ := a.mediaAccess(r, accessKey)
+	allowed, restricted, rewritable := a.mediaAccess(r, accessKey)
 	if !allowed {
 		errorJSON(w, http.StatusNotFound, "Photo not found")
 		return
@@ -150,7 +150,7 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 			errorJSON(w, 404, "Photo not found")
 			return
 		}
-		a.writeThumbnail(w, r, data, mime.TypeByExtension(strings.ToLower(filepath.Ext(key))), restricted)
+		a.writeThumbnail(w, r, data, mime.TypeByExtension(strings.ToLower(filepath.Ext(key))), restricted, rewritable)
 		return
 	}
 	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
@@ -177,7 +177,7 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 			errorJSON(w, http.StatusBadGateway, "Unable to read photo")
 			return
 		}
-		a.writeThumbnail(w, r, data, resp.Header.Get("Content-Type"), restricted)
+		a.writeThumbnail(w, r, data, resp.Header.Get("Content-Type"), restricted, rewritable)
 		return
 	}
 	data, err := a.readStorageBytes(r.Context(), target)
@@ -188,13 +188,13 @@ func (a *App) serveThumb(w http.ResponseWriter, r *http.Request) {
 		errorJSON(w, 404, "Photo not found")
 		return
 	}
-	a.writeThumbnail(w, r, data, mime.TypeByExtension(strings.ToLower(filepath.Ext(target))), restricted)
+	a.writeThumbnail(w, r, data, mime.TypeByExtension(strings.ToLower(filepath.Ext(target))), restricted, rewritable)
 }
 
 // writeThumbnail mirrors the Nuxt Sharp route: every source is normalized to
 // an auto-oriented JPEG, while retaining a readable source as a fallback when
 // FFmpeg cannot decode a legacy format.
-func (a *App) writeThumbnail(w http.ResponseWriter, r *http.Request, data []byte, sourceType string, restricted bool) {
+func (a *App) writeThumbnail(w http.ResponseWriter, r *http.Request, data []byte, sourceType string, restricted, rewritable bool) {
 	mediaCtx, cancel := a.mediaContext(r.Context())
 	defer cancel()
 	thumbnail, err := ffmpegJPEGContext(mediaCtx, a.cfg.FFmpeg, data)
@@ -206,7 +206,7 @@ func (a *App) writeThumbnail(w http.ResponseWriter, r *http.Request, data []byte
 		sourceType = http.DetectContentType(data)
 	}
 	w.Header().Set("Content-Type", sourceType)
-	w.Header().Set("Cache-Control", mediaCacheControl(restricted, false))
+	w.Header().Set("Cache-Control", mediaCacheControl(restricted, rewritable))
 	_, _ = w.Write(data)
 }
 func urlPathUnescape(v string) (string, error) { return url.PathUnescape(v) }
