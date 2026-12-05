@@ -641,7 +641,20 @@ func (a *App) erasePhotoLocation(ctx context.Context, id, key string, data []byt
 					return err
 				}
 			}
-		} else if !errors.Is(readErr, ErrStorageNotFound) {
+		} else if errors.Is(readErr, ErrStorageNotFound) {
+			// The viewer copy is already gone, perhaps from an interrupted
+			// earlier erase. Rebuild it from the cleaned original so the row's
+			// address keeps working; if the media tools cannot rebuild it, the
+			// location erase still stands instead of being blocked forever by
+			// a missing object.
+			if derived, deriveErr := a.convertPhotoToJPEG(ctx, updated, ".jxl"); deriveErr == nil {
+				if err := a.storeVerifiedOriginal(ctx, displayKey, derived); err != nil {
+					return err
+				}
+			} else {
+				a.logs.Add("queue", fmt.Sprintf("could not rebuild JPEG XL viewer copy %s: %v", displayKey, deriveErr))
+			}
+		} else {
 			return fmt.Errorf("read JPEG XL display copy: %w", readErr)
 		}
 	}

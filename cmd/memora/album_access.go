@@ -415,7 +415,17 @@ func (a *App) mediaAccess(r *http.Request, key string) (allowed, restricted, rew
 	if err != nil {
 		return false, false, false
 	}
-	rewritable = len(originalIDs) > 0 || len(displayIDs) > 0
+	// With an absolute provider base URL the stored originalUrl is not an
+	// in-app spelling, so the access-key index cannot connect
+	// /image/photos/wall.jxl.jpeg to the photo. The viewer copy's key is
+	// derived from the original's key, so resolve that deterministically and
+	// let the album rules follow the photo either way.
+	viewerIDs, err := a.photoIDsForJXLViewerCopy(r.Context(), normalized)
+	if err != nil {
+		return false, false, false
+	}
+	rewritable = len(originalIDs) > 0 || len(displayIDs) > 0 || len(viewerIDs) > 0
+	ids = mergePhotoIDs(ids, displayIDs, viewerIDs)
 	if isJPEGXLKey(normalized) {
 		// A JPEG XL original is kept under its upload key and rewritten in
 		// place. Only a key that is still the stored original of a current
@@ -452,6 +462,23 @@ func (a *App) mediaAccess(r *http.Request, key string) (allowed, restricted, rew
 		}
 	}
 	return true, restricted, rewritable
+}
+
+// mergePhotoIDs joins id lists in order, dropping repeats so one photo is
+// never asked about twice in the same access check.
+func mergePhotoIDs(groups ...[]string) []string {
+	seen := map[string]bool{}
+	merged := []string{}
+	for _, group := range groups {
+		for _, id := range group {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			merged = append(merged, id)
+		}
+	}
+	return merged
 }
 
 // mediaCacheControl is applied to every media response. See mediaAccess for

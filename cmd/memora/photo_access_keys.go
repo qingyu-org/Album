@@ -189,6 +189,26 @@ func (a *App) photoIDsForOriginalURL(ctx context.Context, key string, candidates
 	return ids, rows.Err()
 }
 
+// photoIDsForJXLViewerCopy maps an application-served key such as
+// photos/wall.jxl.jpeg back to the photo whose JPEG XL original it displays.
+// The key is derived from the original key rather than from original_url, so
+// it still works when the provider's public base is an absolute URL and the
+// stored original_url shares no spelling with the in-app address.
+func (a *App) photoIDsForJXLViewerCopy(ctx context.Context, key string) ([]string, error) {
+	if !strings.EqualFold(filepath.Ext(key), ".jpeg") {
+		return nil, nil
+	}
+	originalKey := key[:len(key)-len(".jpeg")]
+	if !isJPEGXLKey(originalKey) {
+		return nil, nil
+	}
+	ids, err := a.photoIDsForAccessKey(ctx, originalKey)
+	if err != nil {
+		return nil, err
+	}
+	return a.photoIDsForStorageKey(ctx, originalKey, ids)
+}
+
 // isJPEGXLKey reports whether a media key names a JPEG XL original. JPEG XL is
 // the one upload whose file is kept under its own key and rewritten in place
 // later; the gallery draws a derived JPEG beside it.

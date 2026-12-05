@@ -129,3 +129,99 @@ func TestMediaOfALockedAlbumIsPrivateForEveryViewer(t *testing.T) {
 		}
 	}
 }
+
+// A local provider can be configured with an absolute public base URL. The
+// photo's originalUrl is then an absolute address that shares no spelling with
+// the app's /image or /storage route, so the viewer copy has to be recognised
+// by its deterministic key (the original key plus .jpeg), and the album rules
+// have to follow that photo.
+func TestAnAbsoluteBaseURLViewerCopyFollowsThePhoto(t *testing.T) {
+	app := newTestApp(t)
+	const base = "https://gallery.example.test/storage"
+	app.storage = &LocalStorage{base: app.cfg.LocalPath, baseURL: base, prefix: app.cfg.LocalPrefix}
+	ctx := context.Background()
+	for _, id := range []string{"pub", "lock", "hid"} {
+		key := "photos/" + id + ".jxl"
+		display := key + ".jpeg"
+		for object, body := range map[string]string{key: "original of " + id, display: "display of " + id} {
+			if _, err := app.storage.Create(ctx, object, []byte(body), "image/jpeg"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		insertAccessPhoto(t, app, id, map[string]string{
+			"storage_key":  key,
+			"original_url": base + "/" + display,
+		})
+	}
+	lockedID := anAlbum(t, app, `{"title":"Locked","photoIds":["lock"],"password":"hunter2"}`)
+	if lockedID == 0 {
+		t.Fatal("locked album was not created")
+	}
+	if id := anAlbum(t, app, `{"title":"Hidden","photoIds":["hid"],"isHidden":true}`); id == 0 {
+		t.Fatal("hidden album was not created")
+	}
+
+	const private = "private, no-store"
+	get := func(path string, request *http.Request) *httptest.ResponseRecorder {
+		t.Helper()
+		response := httptest.NewRecorder()
+		app.ServeHTTP(response, request)
+		return response
+	}
+	check := func(who, path string, request *http.Request, code int, body string) {
+		t.Helper()
+		response := get(path, request)
+		if response.Code != code {
+			t.Fatalf("%s %s status = %d, want %d", who, path, response.Code, code)
+		}
+		if code != http.StatusOK {
+			return
+		}
+		if cache := response.Header().Get("Cache-Control"); cache != private {
+			t.Fatalf("%s %s cache-control = %q, want %q", who, path, cache, private)
+		}
+		if got := response.Body.String(); got != body {
+			t.Fatalf("%s %s body = %q, want %q", who, path, got, body)
+		}
+	}
+
+	for _, path := range []string{
+		"/image/photos/pub.jxl.jpeg",
+		"/storage/photos/pub.jxl.jpeg",
+	} {
+		check("anonymous", path, anonymous(http.MethodGet, path, nil), http.StatusOK, "display of pub")
+		check("admin", path, adminRequest(t, app, http.MethodGet, path, nil), http.StatusOK, "display of pub")
+	}
+	check("anonymous", "/image/photos/pub.jxl", anonymous(http.MethodGet, "/image/photos/pub.jxl", nil), http.StatusOK, "original of pub")
+	for _, path := range []string{
+		"/image/photos/lock.jxl.jpeg",
+		"/storage/photos/lock.jxl.jpeg",
+	} {
+		check("anonymous", path, anonymous(http.MethodGet, path, nil), http.StatusNotFound, "")
+		check("admin", path, adminRequest(t, app, http.MethodGet, path, nil), http.StatusOK, "display of lock")
+	}
+	check("admin", "/image/photos/lock.jxl", adminRequest(t, app, http.MethodGet, "/image/photos/lock.jxl", nil), http.StatusOK, "original of lock")
+	for _, path := range []string{
+		"/image/photos/hid.jxl.jpeg",
+		"/storage/photos/hid.jxl.jpeg",
+	} {
+		check("anonymous", path, anonymous(http.MethodGet, path, nil), http.StatusNotFound, "")
+		check("admin", path, adminRequest(t, app, http.MethodGet, path, nil), http.StatusOK, "display of hid")
+	}
+
+	unlock := httptest.NewRecorder()
+	app.ServeHTTP(unlock, anonymous(http.MethodPost, "/api/albums/"+itoa(lockedID)+"/unlock", []byte(`{"password":"hunter2"}`)))
+	if unlock.Code != http.StatusOK {
+		t.Fatalf("unlock status = %d", unlock.Code)
+	}
+	for _, path := range []string{
+		"/image/photos/lock.jxl.jpeg",
+		"/storage/photos/lock.jxl.jpeg",
+	} {
+		request := anonymous(http.MethodGet, path, nil)
+		for _, cookie := range unlock.Result().Cookies() {
+			request.AddCookie(cookie)
+		}
+		check("unlocked", path, request, http.StatusOK, "display of lock")
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"net/url"
@@ -31,6 +32,30 @@ var externalHTTPClient = &http.Client{Timeout: 30 * time.Second}
 // the object no longer exists. Callers can clean stale database references
 // without treating transient provider failures as missing media.
 var ErrStorageNotFound = errors.New("storage object not found")
+
+// storageNotFound turns a provider's definite "this object does not exist"
+// answer into ErrStorageNotFound, so every caller makes the same decision.
+// Permission, network and corrupt-read failures are returned unchanged: a
+// missing object may be skipped, a failing provider may not.
+func storageNotFound(err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("%w: %v", ErrStorageNotFound, err)
+	}
+	var response minio.ErrorResponse
+	if errors.As(err, &response) {
+		switch response.Code {
+		case "NoSuchKey", "NoSuchObject", "NotFound":
+			return fmt.Errorf("%w: %v", ErrStorageNotFound, err)
+		}
+		if response.StatusCode == http.StatusNotFound {
+			return fmt.Errorf("%w: %v", ErrStorageNotFound, err)
+		}
+	}
+	return err
+}
 
 type Storage interface {
 	Create(context.Context, string, []byte, string) (Object, error)
@@ -60,7 +85,7 @@ func (s *LocalStorage) Open(_ context.Context, key string) (io.ReadCloser, Objec
 	}
 	file, err := os.Open(p)
 	if err != nil {
-		return nil, Object{}, err
+		return nil, Object{}, storageNotFound(err)
 	}
 	info, err := file.Stat()
 	if err != nil {
@@ -126,7 +151,8 @@ func (s *LocalStorage) Get(_ context.Context, key string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return os.ReadFile(p)
+	data, err := os.ReadFile(p)
+	return data, storageNotFound(err)
 }
 func (s *LocalStorage) Delete(_ context.Context, key string) error {
 	p, err := s.path(key)
@@ -146,7 +172,7 @@ func (s *LocalStorage) Meta(_ context.Context, key string) (Object, error) {
 	}
 	st, err := os.Stat(p)
 	if err != nil {
-		return Object{}, err
+		return Object{}, storageNotFound(err)
 	}
 	return Object{Key: storageKey(s.prefix, key), Size: st.Size(), ModTime: st.ModTime()}, nil
 }
@@ -198,12 +224,12 @@ func (s *S3Storage) Open(ctx context.Context, k string) (io.ReadCloser, Object, 
 	key := s.key(k)
 	reader, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
 	if err != nil {
-		return nil, Object{}, err
+		return nil, Object{}, storageNotFound(err)
 	}
 	meta, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
 	if err != nil {
 		reader.Close()
-		return nil, Object{}, err
+		return nil, Object{}, storageNotFound(err)
 	}
 	return reader, Object{Key: key, Size: meta.Size, ModTime: meta.LastModified}, nil
 }
@@ -221,7 +247,7 @@ func (s *S3Storage) Delete(ctx context.Context, k string) error {
 func (s *S3Storage) Meta(ctx context.Context, k string) (Object, error) {
 	key := s.key(k)
 	st, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
-	return Object{Key: key, Size: st.Size, ModTime: st.LastModified}, err
+	return Object{Key: key, Size: st.Size, ModTime: st.LastModified}, storageNotFound(err)
 }
 func (s *S3Storage) PublicURL(k string) string {
 	key := s.key(k)
