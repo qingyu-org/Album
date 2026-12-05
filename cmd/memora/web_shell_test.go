@@ -42,6 +42,11 @@ func TestTheShellShowsASkeletonUntilTheAppMounts(t *testing.T) {
 	if !strings.Contains(body, `/web-app-manifest-192x192.png`) {
 		t.Fatalf("the skeleton has no avatar: %s", body)
 	}
+	// The site icon has transparent corners of its own. Clipping it to a circle
+	// would cut them off and draw a border the mark does not have.
+	if strings.Contains(body, `class="cf-splash-mark cf-splash-mark--avatar"`) {
+		t.Fatalf("the default icon was clipped to a circle: %s", body)
+	}
 	if strings.Contains(body, splashMarkToken) {
 		t.Fatalf("the skeleton was served with its picture left blank: %s", body)
 	}
@@ -81,6 +86,15 @@ func TestTheSkeletonShowsTheUploadedAvatar(t *testing.T) {
 	}
 	if strings.Contains(body, defaultSplashMark) {
 		t.Fatalf("the site icon is drawn over the uploaded avatar: %s", body)
+	}
+	// An uploaded avatar is a picture, not the site's mark: it has to fill the
+	// slot as its largest centred circle instead of leaving corner wedges in a
+	// round loader.
+	if !strings.Contains(body, `class="cf-splash-mark cf-splash-mark--avatar"`) {
+		t.Fatalf("the uploaded avatar was not marked for the circle crop: %s", body)
+	}
+	if !strings.Contains(body, `.cf-splash-mark--avatar{object-fit:cover;border-radius:999px}`) {
+		t.Fatalf("the circle crop has no style: %s", body)
 	}
 }
 

@@ -20,8 +20,10 @@ import (
 // The picture is filled in per request, so the splash shows the avatar an
 // administrator uploaded instead of the site icon once there is one.
 //
-// Nothing is drawn behind the icon: the mark has transparent corners, so a
-// plate or a ring around it reads as a border the icon does not have.
+// Nothing is drawn behind the icon: the default mark has transparent corners,
+// so a plate or a ring around it reads as a border the icon does not have. An
+// uploaded avatar is a photograph rather than a mark, though, and filling the
+// slot with its largest centred circle is what the app's own loader does.
 //
 // The theme is keyed on the `dark` class the color-mode script writes onto
 // <html> from the head, which has run by the time this element paints. The
@@ -39,7 +41,7 @@ const splashSkeleton = `<div class="cf-splash" aria-hidden="true">` +
 	`<circle cx="48" cy="48" r="45" stroke="url(#cf-splash-gradient)" stroke-width="3" ` +
 	`stroke-linecap="round" stroke-dasharray="66 217"/>` +
 	`</svg>` +
-	`<img class="cf-splash-mark" src="` + splashMarkToken + `" alt="">` +
+	`<img class="cf-splash-mark` + splashMarkVariantToken + `" src="` + splashMarkToken + `" alt="">` +
 	`</div></div>` +
 	`<style>` +
 	`.cf-splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#fff}` +
@@ -51,6 +53,7 @@ const splashSkeleton = `<div class="cf-splash" aria-hidden="true">` +
 	`filter:drop-shadow(0 1px 6px rgb(0 0 0/.08))}` +
 	`.cf-splash-mark{margin:auto;width:58%;height:58%;object-fit:contain;` +
 	`animation:cf-splash-breathe 2.8s ease-in-out infinite;filter:drop-shadow(0 2px 8px rgb(0 0 0/.12))}` +
+	`.cf-splash-mark--avatar{object-fit:cover;border-radius:999px}` +
 	`.cf-splash-from{stop-color:#ec4899}` +
 	`.cf-splash-to{stop-color:#a78bfa}` +
 	`@keyframes cf-splash-orbit{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}` +
@@ -69,24 +72,32 @@ const splashSkeleton = `<div class="cf-splash" aria-hidden="true">` +
 // percent signs.
 const splashMarkToken = "%SPLASH-MARK%"
 
+// splashMarkVariantToken is where the avatar-only class goes. The site icon
+// keeps its transparent corners; an uploaded photograph is clipped to the
+// largest centred circle of the slot instead.
+const splashMarkVariantToken = "%SPLASH-MARK-VARIANT%"
+
+const splashAvatarClass = " cf-splash-mark--avatar"
+
 // defaultSplashMark is what the skeleton draws until an administrator uploads
 // an avatar: the site's own icon.
 const defaultSplashMark = "/web-app-manifest-192x192.png"
 
 // splashMark is the picture the splash draws — the uploaded avatar when there
 // is one, the site icon otherwise, which is the same choice the app itself
-// makes once it is running.
-func (a *App) splashMark() string {
+// makes once it is running. The second answer says whether the picture is an
+// uploaded photograph, which is drawn filled and round rather than contained.
+func (a *App) splashMark() (mark string, avatar bool) {
 	if avatar := a.avatarURL(); avatar != "" {
-		return avatar
+		return avatar, true
 	}
-	return defaultSplashMark
+	return defaultSplashMark, false
 }
 
 // injectSplash puts the skeleton inside the application's root element. A
 // shell without that element (an older bundle, or a page someone replaced) is
 // served untouched rather than guessed at.
-func injectSplash(page []byte, mark string) []byte {
+func injectSplash(page []byte, mark string, avatar bool) []byte {
 	const marker = `id="__nuxt"`
 	start := bytes.Index(page, []byte(marker))
 	if start < 0 {
@@ -98,6 +109,11 @@ func injectSplash(page []byte, mark string) []byte {
 	}
 	at := start + end + 1
 	skeleton := strings.Replace(splashSkeleton, splashMarkToken, html.EscapeString(mark), 1)
+	variant := ""
+	if avatar {
+		variant = splashAvatarClass
+	}
+	skeleton = strings.Replace(skeleton, splashMarkVariantToken, variant, 1)
 	out := make([]byte, 0, len(page)+len(skeleton))
 	out = append(out, page[:at]...)
 	out = append(out, skeleton...)

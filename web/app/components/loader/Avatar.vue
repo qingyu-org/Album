@@ -65,7 +65,7 @@ const gradientId = useId()
 
     <img
       v-if="getSetting('app:avatarUrl')"
-      class="memora-loader__mark absolute inset-0 m-auto size-[58%] object-contain"
+      class="memora-loader__mark memora-loader__mark--avatar absolute inset-0 m-auto size-[58%]"
       :src="getSetting('app:avatarUrl')?.toString()"
       alt=""
     />
@@ -112,6 +112,17 @@ const gradientId = useId()
 .memora-loader__mark {
   animation: memora-loader-breathe 2.8s ease-in-out infinite;
   filter: drop-shadow(0 2px 8px rgb(0 0 0 / 0.12));
+}
+
+/*
+ * An uploaded avatar is a photograph. Cropping it to the square slot's
+ * inscribed circle keeps the largest centred round part of the picture, and
+ * `cover` scales the short side to fill the slot, so a landscape or portrait
+ * upload shows no bars and no corners outside the ring.
+ */
+.memora-loader__mark--avatar {
+  object-fit: cover;
+  border-radius: 9999px;
 }
 
 @keyframes memora-loader-orbit {
