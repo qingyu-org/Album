@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"github.com/minio/minio-go/v7"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -47,14 +49,110 @@ func storageNotFound(err error) error {
 	if errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("%w: %v", ErrStorageNotFound, err)
 	}
-	var response minio.ErrorResponse
-	if errors.As(err, &response) {
-		switch response.Code {
-		case "NoSuchKey", "NoSuchObject", "NoSuchVersion":
-			return fmt.Errorf("%w: %v", ErrStorageNotFound, err)
-		}
+	if s3ObjectMissingCode(err) {
+		return fmt.Errorf("%w: %v", ErrStorageNotFound, err)
 	}
 	return err
+}
+
+func s3ObjectMissingCode(err error) bool {
+	var response minio.ErrorResponse
+	if !errors.As(err, &response) {
+		return false
+	}
+	switch response.Code {
+	case "NoSuchKey", "NoSuchObject", "NoSuchVersion":
+		return true
+	}
+	return false
+}
+
+func s3MissingCandidate(err error) bool {
+	var response minio.ErrorResponse
+	if !errors.As(err, &response) {
+		return false
+	}
+	switch response.Code {
+	case "NoSuchKey", "NoSuchObject", "NoSuchVersion", "NotFound":
+		return true
+	}
+	return response.Code == "" && response.StatusCode == http.StatusNotFound
+}
+
+type s3EvidenceKey struct{}
+
+// s3Evidence remembers whether a 404 response named its error in an XML body
+// or a MinIO header. minio-go synthesizes NoSuchKey for any object 404 whose
+// body it cannot decode, so the HTTP response is the only place where a
+// genuine missing object still differs from a misrouted request. Callers use
+// this before turning a 404 into the destructive ErrStorageNotFound.
+type s3Evidence struct {
+	mu       sync.Mutex
+	notFound bool
+	named    bool
+}
+
+func (e *s3Evidence) record(named bool) {
+	if e == nil {
+		return
+	}
+	e.mu.Lock()
+	e.notFound = true
+	e.named = named
+	e.mu.Unlock()
+}
+
+func (e *s3Evidence) reset() {
+	if e == nil {
+		return
+	}
+	e.mu.Lock()
+	e.notFound = false
+	e.named = false
+	e.mu.Unlock()
+}
+
+func (e *s3Evidence) namedNotFound() bool {
+	if e == nil {
+		return false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.notFound && e.named
+}
+
+// s3EvidenceTransport watches error responses on their way into minio-go
+// without consuming them, so the caller can tell a provider-named error from
+// a synthesized one.
+type s3EvidenceTransport struct{ base http.RoundTripper }
+
+func (t *s3EvidenceTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	resp, err := t.base.RoundTrip(req)
+	if err != nil || resp == nil || resp.StatusCode != http.StatusNotFound {
+		return resp, err
+	}
+	evidence, _ := req.Context().Value(s3EvidenceKey{}).(*s3Evidence)
+	if evidence == nil {
+		return resp, nil
+	}
+	named := strings.TrimSpace(resp.Header.Get("X-Minio-Error-Code")) != ""
+	if resp.Body != nil && !named {
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		resp.Body = io.NopCloser(io.MultiReader(bytes.NewReader(body), resp.Body))
+		named = readErr == nil && s3ErrorBodyNamesCode(body)
+	}
+	evidence.record(named)
+	return resp, nil
+}
+
+func s3ErrorBodyNamesCode(body []byte) bool {
+	var envelope struct {
+		Code string `xml:"Code"`
+	}
+	if len(bytes.TrimSpace(body)) == 0 || xml.Unmarshal(body, &envelope) != nil {
+		return false
+	}
+	return strings.TrimSpace(envelope.Code) != ""
 }
 
 type Storage interface {
@@ -200,6 +298,11 @@ func NewS3Storage(c Config) (*S3Storage, error) {
 	if c.S3PathStyle {
 		clientOptions.BucketLookup = minio.BucketLookupPath
 	}
+	baseTransport, err := minio.DefaultTransport(secure)
+	if err != nil {
+		return nil, err
+	}
+	clientOptions.Transport = &s3EvidenceTransport{base: baseTransport}
 	client, err := minio.New(endpoint, &clientOptions)
 	if err != nil {
 		return nil, err
@@ -222,16 +325,56 @@ func (s *S3Storage) CreateReader(ctx context.Context, k string, reader io.Reader
 }
 func (s *S3Storage) Open(ctx context.Context, k string) (io.ReadCloser, Object, error) {
 	key := s.key(k)
+	evidence := &s3Evidence{}
+	ctx = context.WithValue(ctx, s3EvidenceKey{}, evidence)
 	reader, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
 	if err != nil {
 		return nil, Object{}, storageNotFound(err)
 	}
 	meta, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
-	if err != nil {
-		reader.Close()
+	if err == nil {
+		return reader, Object{Key: key, Size: meta.Size, ModTime: meta.LastModified}, nil
+	}
+	reader.Close()
+	if !s3MissingCandidate(err) {
 		return nil, Object{}, storageNotFound(err)
 	}
-	return reader, Object{Key: key, Size: meta.Size, ModTime: meta.LastModified}, nil
+	if evidence.namedNotFound() && s3ObjectMissingCode(err) {
+		return nil, Object{}, fmt.Errorf("%w: %v", ErrStorageNotFound, err)
+	}
+	// A HEAD 404 carries no error body, so minio-go reports any 404 as
+	// NoSuchKey. Ask with GET, whose body can name the object-level error,
+	// before letting a caller delete the photo record.
+	confirmErr := s.confirmObjectMissing(ctx, key)
+	if confirmErr == nil {
+		return nil, Object{}, fmt.Errorf("%w: %v", ErrStorageNotFound, err)
+	}
+	return nil, Object{}, fmt.Errorf("stat %s: %v; missing not confirmed: %v", key, err, confirmErr)
+}
+
+// confirmObjectMissing asks the provider again with GET. It answers nil only
+// when the error body or a MinIO header explicitly names an object-level miss;
+// a bare 404, a bucket error or a readable object stays a non-missing error.
+func (s *S3Storage) confirmObjectMissing(ctx context.Context, key string) error {
+	evidence, _ := ctx.Value(s3EvidenceKey{}).(*s3Evidence)
+	evidence.reset()
+	object, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return err
+	}
+	defer object.Close()
+	var probe [1]byte
+	n, readErr := object.Read(probe[:])
+	if n > 0 {
+		return errors.New("object is readable")
+	}
+	if readErr == nil || errors.Is(readErr, io.EOF) {
+		return errors.New("object is present")
+	}
+	if evidence != nil && evidence.namedNotFound() && s3ObjectMissingCode(readErr) {
+		return nil
+	}
+	return readErr
 }
 func (s *S3Storage) Get(ctx context.Context, k string) ([]byte, error) {
 	o, _, err := s.Open(ctx, k)
@@ -246,8 +389,18 @@ func (s *S3Storage) Delete(ctx context.Context, k string) error {
 }
 func (s *S3Storage) Meta(ctx context.Context, k string) (Object, error) {
 	key := s.key(k)
+	evidence := &s3Evidence{}
+	ctx = context.WithValue(ctx, s3EvidenceKey{}, evidence)
 	st, err := s.client.StatObject(ctx, s.bucket, key, minio.StatObjectOptions{})
-	return Object{Key: key, Size: st.Size, ModTime: st.LastModified}, storageNotFound(err)
+	if err != nil {
+		// Without a confirming GET only a provider-named object error may
+		// clear a stored reference.
+		if evidence.namedNotFound() && s3ObjectMissingCode(err) {
+			return Object{}, fmt.Errorf("%w: %v", ErrStorageNotFound, err)
+		}
+		return Object{}, err
+	}
+	return Object{Key: key, Size: st.Size, ModTime: st.LastModified}, nil
 }
 func (s *S3Storage) PublicURL(k string) string {
 	key := s.key(k)
