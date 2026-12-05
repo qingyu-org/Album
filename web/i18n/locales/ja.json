@@ -570,6 +570,12 @@
         "filter": "フィルター",
         "refresh": "更新"
       },
+      "view": {
+        "label": "表示",
+        "masonry": "ウォール",
+        "list": "リスト"
+      },
+      "empty": "写真はまだありません",
       "photoFilter": {
         "all": "すべての写真",
         "livephoto": "ライブフォト",

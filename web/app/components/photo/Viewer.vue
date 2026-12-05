@@ -42,6 +42,9 @@ const zoomLevel = ref(0)
 const showZoomLevel = ref(false)
 const zoomLevelTimer = ref<NodeJS.Timeout | null>(null)
 
+// 看图器打开时锁住背景滚动；补偿、恢复都交给这一处，关闭和离开路由都能还原。
+const viewerScrollLock = useViewerScrollLock()
+
 const showReactionPicker = ref(false)
 const reactionButtonRef = ref<HTMLButtonElement | null>(null)
 const shouldCloseReactionPickerOnClick = ref(false)
@@ -146,10 +149,9 @@ watch(
         clearTimeout(zoomLevelTimer.value)
         zoomLevelTimer.value = null
       }
-      // TODO: 实现自定义的 ScrollArea 后移除
-      document.body.style.overflow = ''
+      viewerScrollLock.release()
     } else {
-      document.body.style.overflow = 'hidden'
+      viewerScrollLock.acquire()
       // Process current LivePhoto when viewer opens
       nextTick(() => {
         processCurrentLivePhoto()
@@ -547,7 +549,7 @@ defineShortcuts({
 
 // 清理定时器
 onUnmounted(() => {
-  document.body.style.overflow = ''
+  viewerScrollLock.release()
 
   if (zoomLevelTimer.value) {
     clearTimeout(zoomLevelTimer.value)

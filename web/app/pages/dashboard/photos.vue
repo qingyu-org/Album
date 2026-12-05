@@ -12,6 +12,12 @@ import {
   photoDownloadExtension,
   photoDownloadUrl,
 } from '~~/shared/utils/photo-download'
+import {
+  countVisibleSelection,
+  selectedVisiblePhotos,
+  updatePhotoSelection,
+} from '~~/shared/utils/photo-selection'
+import { createUploadFileId } from '~~/shared/utils/upload-file-id'
 import { h, resolveComponent } from 'vue'
 import { Icon, UBadge } from '#components'
 import ThumbImage from '~/components/ui/ThumbImage.vue'
@@ -278,7 +284,7 @@ const uploadImage = async (
   albumId?: number,
 ) => {
   const fileName = file.name
-  const fileId = existingFileId || `${Date.now()}-${fileName}`
+  const fileId = existingFileId || createUploadFileId()
 
   const uploadManager = useUpload({
     timeout: 10 * 60 * 1000, // 10分钟超时
@@ -640,6 +646,54 @@ const table: any = useTemplateRef('table')
 const getPhotoRowId = (photo: Photo) => photo.id
 const rowRangeSelection = useShiftRangeSelection()
 
+// 两种视图看的是同一页照片，选择也按照片 ID 共用：只在当前可见的照片上
+// 生效，所以切换视图、改筛选或翻页后，批量操作不会落到看不见的行上。
+const selectedPhotosInView = computed(() =>
+  selectedVisiblePhotos(filteredData.value as Photo[], rowSelection.value),
+)
+
+const photoView = ref<'masonry' | 'list'>('masonry')
+const PHOTO_VIEW_KEY = 'memora.dashboard.photos.view'
+
+const setPhotoView = (view: 'masonry' | 'list') => {
+  photoView.value = view
+  try {
+    localStorage.setItem(PHOTO_VIEW_KEY, view)
+  } catch {
+    // 隐私模式或存储被禁用时，这次选择只留在当前页面。
+  }
+}
+
+onMounted(() => {
+  try {
+    const saved = localStorage.getItem(PHOTO_VIEW_KEY)
+    if (saved === 'masonry' || saved === 'list') photoView.value = saved
+  } catch {
+    // 读不到偏好就沿用默认的瀑布流。
+  }
+})
+
+// 瀑布流里点卡片走同一段范围选择：锚点、落点和可见顺序都由表格那份逻辑算。
+const toggleMasonryPhoto = (
+  photo: Photo,
+  value: boolean,
+  event: MouseEvent,
+) => {
+  rowRangeSelection.preventShiftTextSelection(event)
+  const orderedIds = filteredData.value.map((item: Photo) => item.id)
+  const rangeIds = rowRangeSelection.getRangeIds(
+    orderedIds,
+    photo.id,
+    event.shiftKey,
+  )
+  rowSelection.value = updatePhotoSelection(
+    rowSelection.value,
+    orderedIds,
+    rangeIds,
+    value,
+  )
+}
+
 // 清空选择后重新开始一段范围，否则下一次 Shift 点击会跨过中间已取消的选择
 watch(
   () => Object.keys(rowSelection.value).length === 0,
@@ -714,7 +768,7 @@ const columnMenuItems = computed(() => [
 ])
 
 const selectedRowsCount = computed((): number => {
-  return table.value?.tableApi?.getFilteredSelectedRowModel().rows.length || 0
+  return countVisibleSelection(filteredData.value as Photo[], rowSelection.value)
 })
 
 const isBatchAlbumModalOpen = ref(false)
@@ -749,9 +803,7 @@ const openBatchAlbumModal = () => {
 
 const handleBatchAlbumUpdate = async () => {
   if (!batchAlbumId.value) return
-  const selectedRowModel = table.value?.tableApi?.getFilteredSelectedRowModel()
-  const selectedPhotos =
-    selectedRowModel?.rows.map((row: any) => row.original as Photo) || []
+  const selectedPhotos = selectedPhotosInView.value
   const photoIds = selectedPhotos
     .map((photo: Photo) => photo.id)
     .filter((id): id is string => Boolean(id))
@@ -784,7 +836,7 @@ const handleBatchAlbumUpdate = async () => {
 }
 
 const totalRowsCount = computed((): number => {
-  return table.value?.tableApi?.getFilteredRowModel().rows.length || 0
+  return filteredData.value.length
 })
 
 const livePhotoStats = computed(() => {
@@ -1438,8 +1490,8 @@ const handleUploadBatch = async () => {
       }
     } else {
       validFiles.push(file)
-      // 为每个有效文件生成唯一ID
-      const fileId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}-${file.name}`
+      // 为每个有效文件生成唯一ID：不含文件名，也不依赖安全上下文
+      const fileId = createUploadFileId()
       fileIdMapping.set(file, fileId)
     }
   }
@@ -2012,9 +2064,7 @@ const handleSingleDeleteRequest = (photo: Photo) => {
 
 // 批量删除功能
 const handleBatchDelete = () => {
-  const selectedRowModel = table.value?.tableApi?.getFilteredSelectedRowModel()
-  const selectedPhotos =
-    selectedRowModel?.rows.map((row: any) => row.original) || []
+  const selectedPhotos = selectedPhotosInView.value
 
   if (selectedPhotos.length === 0) {
     toast.add({
@@ -2109,9 +2159,7 @@ const confirmDelete = async () => {
 
 // 批量重新处理照片功能
 const handleBatchReprocess = async () => {
-  const selectedRowModel = table.value?.tableApi?.getFilteredSelectedRowModel()
-  const selectedPhotos =
-    selectedRowModel?.rows.map((row: any) => row.original) || []
+  const selectedPhotos = selectedPhotosInView.value
 
   if (selectedPhotos.length === 0) {
     toast.add({
@@ -2188,9 +2236,7 @@ const handleBatchReprocess = async () => {
 
 // 批量抹除位置信息
 const handleBatchEraseLocation = async () => {
-  const selectedRowModel = table.value?.tableApi?.getFilteredSelectedRowModel()
-  const selectedPhotos =
-    selectedRowModel?.rows.map((row: any) => row.original) || []
+  const selectedPhotos = selectedPhotosInView.value
 
   if (selectedPhotos.length === 0) {
     toast.add({
@@ -2273,9 +2319,7 @@ const handleBatchEraseLocation = async () => {
 
 // 批量下载照片
 const handleBatchDownload = async () => {
-  const selectedRowModel = table.value?.tableApi?.getFilteredSelectedRowModel()
-  const selectedPhotos =
-    selectedRowModel?.rows.map((row: any) => row.original) || []
+  const selectedPhotos = selectedPhotosInView.value
 
   if (selectedPhotos.length === 0) {
     toast.add({
@@ -2658,6 +2702,31 @@ onUnmounted(() => {
           </div>
 
           <div class="flex items-center gap-2">
+            <!-- 视图切换：瀑布流看照片，列表看信息；偏好记在这台浏览器里 -->
+            <div
+              class="flex items-center rounded-full border border-neutral-200/80 p-0.5 dark:border-neutral-800/80"
+              role="group"
+              :aria-label="$t('dashboard.photos.view.label')"
+            >
+              <UButton
+                size="sm"
+                :variant="photoView === 'masonry' ? 'soft' : 'ghost'"
+                :color="photoView === 'masonry' ? 'primary' : 'neutral'"
+                icon="tabler:layout-grid"
+                :aria-pressed="photoView === 'masonry'"
+                :title="$t('dashboard.photos.view.masonry')"
+                @click="setPhotoView('masonry')"
+              />
+              <UButton
+                size="sm"
+                :variant="photoView === 'list' ? 'soft' : 'ghost'"
+                :color="photoView === 'list' ? 'primary' : 'neutral'"
+                icon="tabler:list"
+                :aria-pressed="photoView === 'list'"
+                :title="$t('dashboard.photos.view.list')"
+                @click="setPhotoView('list')"
+              />
+            </div>
             <UPopover>
               <UTooltip :text="$t('ui.action.filter.tooltip')">
                 <UChip
@@ -2758,7 +2827,7 @@ onUnmounted(() => {
 
             <!-- 列可见性按钮：窄屏上摆哪几列是屏幕说了算，没得挑 -->
             <UDropdownMenu
-              v-if="!isMobile"
+              v-if="!isMobile && photoView === 'list'"
               :items="columnMenuItems"
               :content="{ align: 'end' }"
             >
@@ -2782,7 +2851,17 @@ onUnmounted(() => {
 
         <!-- 照片列表 -->
         <div class="relative flex-1 min-h-0 flex flex-col">
+          <DashboardPhotoMasonry
+            v-if="photoView === 'masonry'"
+            :photos="filteredData as Photo[]"
+            :selection="rowSelection"
+            :actions="getRowActions"
+            :loading="status === 'pending'"
+            @toggle="toggleMasonryPhoto"
+          />
+
           <UTable
+            v-if="photoView === 'list'"
             ref="table"
             v-model:row-selection="rowSelection"
             v-model:column-visibility="tableColumnVisibility"

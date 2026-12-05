@@ -570,6 +570,12 @@
         "filter": "篩選",
         "refresh": "重新整理"
       },
+      "view": {
+        "label": "檢視",
+        "masonry": "瀑布流",
+        "list": "清單"
+      },
+      "empty": "暫無照片",
       "photoFilter": {
         "all": "所有照片",
         "livephoto": "原況照片",

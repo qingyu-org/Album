@@ -30,6 +30,58 @@ const isCollapsedHero = computed(
   () => props.layout === "fixed" && Boolean(props.isScrolled),
 );
 
+/*
+ * fixed 页头底下压着照片墙，所以它需要一层底。整块一开就半透明会像一块
+ * 贴上去的白板，所以这层从页面最上沿的实、到下沿完全透明，只随最早的
+ * 一小段滚动显现；停住的时候不动，滚回顶部就退干净。
+ */
+const FADE_DISTANCE = 140
+const heroReveal = ref(0)
+let revealFrame = 0
+
+const updateHeroReveal = () => {
+  revealFrame = 0
+  const scrollTop = window.pageYOffset || document.documentElement.scrollTop
+  heroReveal.value = Math.min(1, Math.max(0, scrollTop / FADE_DISTANCE))
+}
+
+const handleHeroScroll = () => {
+  if (!revealFrame) revealFrame = requestAnimationFrame(updateHeroReveal)
+}
+
+const listeningForReveal = ref(false)
+
+const startRevealListener = () => {
+  if (listeningForReveal.value || typeof window === "undefined") return
+  listeningForReveal.value = true
+  window.addEventListener("scroll", handleHeroScroll, { passive: true })
+  handleHeroScroll()
+}
+
+const stopRevealListener = () => {
+  if (!listeningForReveal.value) return
+  listeningForReveal.value = false
+  window.removeEventListener("scroll", handleHeroScroll)
+  if (revealFrame) {
+    cancelAnimationFrame(revealFrame)
+    revealFrame = 0
+  }
+}
+
+watch(
+  () => props.layout === "fixed",
+  (fixed) => {
+    if (fixed) startRevealListener()
+    else {
+      stopRevealListener()
+      heroReveal.value = 0
+    }
+  },
+  { immediate: true },
+)
+
+onUnmounted(stopRevealListener)
+
 const router = useRouter();
 const route = useRoute();
 const { locale } = useI18n();
@@ -109,6 +161,7 @@ const isWallPath = computed(() => ["/", "/photos"].includes(route.path));
     v-else
     class="masonry-hero"
     :class="{ 'is-fixed': layout === 'fixed', 'is-compact': isCollapsedHero }"
+    :style="{ '--masonry-hero-reveal': heroReveal }"
     data-tour="home-avatar"
   >
     <div class="masonry-hero__inner">
@@ -303,7 +356,9 @@ const isWallPath = computed(() => ["/", "/photos"].includes(route.path));
   padding: 2.5rem 1rem 1.5rem;
 }
 
-/* fixed：吸在顶部。背后的照片从页头下面穿过去，所以垫一层模糊的白。 */
+/* fixed：吸在顶部。背后的照片从页头下面穿过去，所以垫一层模糊的白 ——
+   从最上沿实、到下沿完全透明，并只随最初一小段滚动显现。渐变本身是可读
+   的降级，模糊和遮罩只是锦上添花；整层不接指针，点不到。 */
 .masonry-hero.is-fixed {
   position: sticky;
   top: 0;
@@ -313,18 +368,33 @@ const isWallPath = computed(() => ["/", "/photos"].includes(route.path));
   position: absolute;
   inset: 0;
   z-index: 0;
-  border-bottom: 1px solid rgb(0 0 0 / 6%);
-  background: rgb(255 255 255 / 82%);
+  background: linear-gradient(
+    to bottom,
+    rgb(255 255 255 / 88%) 0%,
+    rgb(255 255 255 / 62%) 55%,
+    rgb(255 255 255 / 0%) 100%
+  );
   content: "";
   pointer-events: none;
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
-  transition: background-color 200ms ease;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    black 55%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to bottom, black 0%, black 55%, transparent 100%);
+  opacity: var(--masonry-hero-reveal, 0);
 }
 
 .dark .masonry-hero.is-fixed::before {
-  border-bottom-color: rgb(255 255 255 / 8%);
-  background: rgb(9 9 11 / 78%);
+  background: linear-gradient(
+    to bottom,
+    rgb(9 9 11 / 84%) 0%,
+    rgb(9 9 11 / 58%) 55%,
+    rgb(9 9 11 / 0%) 100%
+  );
 }
 
 .masonry-hero__inner {

@@ -644,6 +644,12 @@
         "filter": "筛选",
         "refresh": "刷新"
       },
+      "view": {
+        "label": "视图",
+        "masonry": "瀑布流",
+        "list": "列表"
+      },
+      "empty": "暂无照片",
       "photoFilter": {
         "all": "全部照片",
         "livephoto": "Live Photo",

@@ -644,6 +644,12 @@
         "filter": "Фильтр",
         "refresh": "Обновить"
       },
+      "view": {
+        "label": "Вид",
+        "masonry": "Сетка",
+        "list": "Список"
+      },
+      "empty": "Фотографий пока нет",
       "photoFilter": {
         "all": "Все фотографии",
         "livephoto": "Live Photo",

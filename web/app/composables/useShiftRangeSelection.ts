@@ -53,6 +53,14 @@ export function useShiftRangeSelection() {
     pendingShiftKey = event.shiftKey
   }
 
+  // 非表格的选择（后台瀑布流）在点击当下就能读到 Shift，但也走同一份记录，
+  // 取走后清空，免得下一次普通点击沿用上一次的按键。
+  function consumeShiftKey(): boolean {
+    const shiftKey = pendingShiftKey
+    pendingShiftKey = false
+    return shiftKey
+  }
+
   // 按住 Shift 点击会顺带选中页面上的文字，这里先挡掉。
   function preventShiftTextSelection(event: MouseEvent) {
     if (event.shiftKey) {
@@ -100,6 +108,7 @@ export function useShiftRangeSelection() {
     getRangeIds,
     resetAnchor,
     captureModifiers,
+    consumeShiftKey,
     preventShiftTextSelection,
     toggleTableRow,
   }

@@ -644,6 +644,12 @@
         "filter": "Filter",
         "refresh": "Refresh"
       },
+      "view": {
+        "label": "Photo view",
+        "masonry": "Wall",
+        "list": "List"
+      },
+      "empty": "No photos yet",
       "photoFilter": {
         "all": "All Photos",
         "livephoto": "Live Photo",
