@@ -615,13 +615,60 @@ func (s *OpenListStorage) responseError(operation, path string, resp *http.Respo
 		message = "no response body"
 	}
 	log.Printf("[storage/openlist] %s %s failed: %s (%s)", operation, path, resp.Status, message)
-	// A bare 404 may be a misrouted base URL rather than a missing file; only
-	// the provider's explicit file-not-found answer counts as object-missing.
-	lowerMessage := strings.ToLower(message)
-	if strings.Contains(lowerMessage, "filenotfound") || strings.Contains(lowerMessage, "object not found") || strings.Contains(lowerMessage, "file is notfound") || strings.Contains(lowerMessage, "file not found") {
+	// A bare 404 may be a misrouted base URL rather than a missing file. Only
+	// an explicit provider code in the error body counts as object-missing;
+	// a message that merely mentions the phrase (for example "permission
+	// denied: rawPath: /object not found") stays a provider error.
+	if openListErrorBodyMissing(resp.StatusCode, message) {
 		return fmt.Errorf("%w: openlist %s: %s: %s", ErrStorageNotFound, operation, resp.Status, message)
 	}
 	return fmt.Errorf("openlist %s: %s: %s", operation, resp.Status, message)
+}
+
+// openListErrorBodyMissing reports whether a non-2xx OpenList response body
+// itself names a missing file. A download proxy may forward the storage
+// driver's error document, which carries the explicit code even though the
+// HTTP status is not 404. A 404 may also repeat the provider JSON envelope;
+// only an envelope that passes openListMissingPayload counts there, so a bare
+// routing 404 stays ambiguous.
+func openListErrorBodyMissing(status int, body string) bool {
+	lower := strings.ToLower(body)
+	if strings.Contains(lower, "<code>filenotfound</code>") ||
+		strings.Contains(lower, `"code":"filenotfound"`) ||
+		strings.Contains(lower, `"code": "filenotfound"`) {
+		return true
+	}
+	if status != http.StatusNotFound {
+		return false
+	}
+	var payload struct {
+		Code    *int   `json:"code"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal([]byte(body), &payload) != nil || payload.Code == nil {
+		return false
+	}
+	return openListMissingPayload(*payload.Code, payload.Message)
+}
+
+// openListMissingPayload reports whether a successful OpenList JSON envelope
+// explicitly names a missing object. OpenList can answer HTTP 200 while the
+// body reports the miss: provider code 404, or driver code 500 with the exact
+// message "object not found". Only those answers qualify. A rejection whose
+// message merely contains the phrase, another status code, or a 5xx carried
+// over a failed HTTP response stays a provider error, because callers delete
+// photo rows on ErrStorageNotFound.
+func openListMissingPayload(code int, message string) bool {
+	switch code {
+	case http.StatusNotFound:
+		return true
+	case http.StatusInternalServerError:
+		switch strings.ToLower(strings.TrimSpace(message)) {
+		case "object not found", "file not found", "file is notfound", "filenotfound":
+			return true
+		}
+	}
+	return false
 }
 
 // validateResponse catches OpenList's common HTTP-200 business errors. Some
@@ -650,14 +697,11 @@ func (s *OpenListStorage) responsePayloadError(operation, path string, code *int
 		return nil
 	}
 	message = strings.TrimSpace(message)
+	if openListMissingPayload(*code, message) {
+		return fmt.Errorf("%w: openlist %s: provider code %d: %s", ErrStorageNotFound, operation, *code, message)
+	}
 	if message == "" {
 		message = "no provider error message"
-	}
-	lowerMessage := strings.ToLower(message)
-	if strings.Contains(lowerMessage, "filenotfound") ||
-		strings.Contains(lowerMessage, "object not found") ||
-		strings.Contains(lowerMessage, "file is notfound") {
-		return fmt.Errorf("%w: openlist %s: provider code %d: %s", ErrStorageNotFound, operation, *code, message)
 	}
 	err := fmt.Errorf("openlist %s: provider code %d: %s", operation, *code, message)
 	log.Printf("[storage/openlist] %s %s failed: %v", operation, path, err)

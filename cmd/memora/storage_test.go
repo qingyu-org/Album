@@ -129,6 +129,50 @@ func TestOpenListRoute404IsNotObjectMissing(t *testing.T) {
 	}
 }
 
+// OpenList can report a missing object as provider code 500 in a successful
+// HTTP response. Only that exact answer, or code 404, proves the object is
+// gone; a rejection that merely quotes the phrase, another code, or a failed
+// HTTP response must stay a provider error, because callers delete photo rows
+// on ErrStorageNotFound.
+func TestOpenListMetaClassifiesOnlyExplicitMissingObjects(t *testing.T) {
+	cases := []struct {
+		name    string
+		status  int
+		body    string
+		missing bool
+	}{
+		{"provider 500 object not found", http.StatusOK, `{"code":500,"message":"object not found"}`, true},
+		{"provider 500 object not found padded", http.StatusOK, `{"code":500,"message":" Object Not Found "}`, true},
+		{"provider 404", http.StatusOK, `{"code":404}`, true},
+		{"storage unavailable", http.StatusOK, `{"code":500,"message":"failed get storage: storage not found"}`, false},
+		{"permission error quoting the phrase", http.StatusOK, `{"code":500,"message":"permission denied: rawPath: /object not found"}`, false},
+		{"forbidden object not found", http.StatusOK, `{"code":403,"message":"object not found"}`, false},
+		{"missing error over HTTP 500", http.StatusInternalServerError, `{"code":500,"message":"object not found"}`, false},
+		{"bare HTTP 404 route", http.StatusNotFound, `404 page not found`, false},
+		{"HTTP 404 provider envelope", http.StatusNotFound, `{"code":404,"message":"object not found"}`, true},
+		{"HTTP 404 forbidden envelope", http.StatusNotFound, `{"code":403,"message":"object not found"}`, false},
+		{"HTTP 404 file not found document", http.StatusNotFound, `<error><code>FileNotFound</code><message>file is notfound or is delete!</message></error>`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			defer server.Close()
+
+			storage := &OpenListStorage{baseURL: server.URL, root: "photos", token: "token"}
+			if _, err := storage.Meta(context.Background(), "photo.jpg"); tc.missing {
+				if !errors.Is(err, ErrStorageNotFound) {
+					t.Fatalf("Meta() error = %v, want ErrStorageNotFound", err)
+				}
+			} else if err == nil || errors.Is(err, ErrStorageNotFound) {
+				t.Fatalf("Meta() error = %v, want a non-missing provider error", err)
+			}
+		})
+	}
+}
+
 func TestOpenListMissingObjectIsNotRetryable(t *testing.T) {
 	app := newTestApp(t)
 	result, err := app.db.Exec(`INSERT INTO pipeline_queue(payload,max_attempts,status) VALUES('{}',3,'in-stages')`)
