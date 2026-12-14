@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"image"
 	"image/jpeg"
 	"os"
@@ -11,6 +12,23 @@ import (
 	"testing"
 	"time"
 )
+
+// A LivePhoto companion probe is a best-effort lookup. A provider that cannot
+// answer it (for example OpenList returning 500 for a sibling that does not
+// exist) must read as "no video" and leave the photo task running.
+type metaErrorStorage struct{ Storage }
+
+func (metaErrorStorage) Meta(context.Context, string) (Object, error) {
+	return Object{}, errors.New("storage unavailable")
+}
+
+func TestPairedLiveVideoTreatsProbeErrorsAsNoVideo(t *testing.T) {
+	app := newTestApp(t)
+	app.storage = metaErrorStorage{Storage: app.storage}
+	if got := app.pairedLiveVideo(context.Background(), "photos/photo.jpg"); got != "" {
+		t.Fatalf("pairedLiveVideo() = %q, want no video when the probe errors", got)
+	}
+}
 
 func writeTestJPEG(t *testing.T, path string, width, height int) {
 	t.Helper()
