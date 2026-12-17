@@ -44,6 +44,7 @@
     "@vingle/bmp-js": "^0.2.5",
     "@vueuse/nuxt": "14.3.0",
     "@yeger/vue-masonry-wall": "^6.1.1",
+    "client-zip": "2.6.0",
     "dayjs-nuxt": "2.1.11",
     "driver.js": "^1.10.1",
     "es-toolkit": "^1.47.0",

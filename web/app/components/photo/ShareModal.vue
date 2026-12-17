@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { motion, AnimatePresence } from 'motion-v'
 import {
-  photoDownloadExtension,
+  photoDownloadFilename,
   photoDownloadUrl,
 } from '~~/shared/utils/photo-download'
 
@@ -209,19 +209,8 @@ const nativeShare = async () => {
   }
 }
 
-// 上传时保存的文件类型就是原图的后缀；存储地址里的后缀在转换过的上传上
-// 并不作数，所以以存储键的后缀为准，响应头只作为兜底。
-const extensionByMimeType: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/avif': 'avif',
-  'image/bmp': 'bmp',
-  'image/tiff': 'tiff',
-  'image/jxl': 'jxl',
-}
-
+// 上传时保存的文件类型就是原图的后缀；响应头能说明实际返回的字节类型，
+// 存储键和地址后缀作为兜底。
 const downloadOriginal = async () => {
   const originalUrl = photoDownloadUrl(props.photo)
   if (downloadingOriginal.value || !originalUrl) return
@@ -233,11 +222,8 @@ const downloadOriginal = async () => {
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    const extension =
-      photoDownloadExtension(props.photo) ||
-      extensionByMimeType[blob.type.toLowerCase()] ||
-      'jpg'
-    link.download = `${props.photo.title || 'photo'}.${extension}`
+    const name = photoDownloadFilename(props.photo, blob.type || '')
+    link.download = name || `${props.photo.title || 'photo'}.jpg`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)

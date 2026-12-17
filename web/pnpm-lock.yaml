@@ -47,6 +47,9 @@ importers:
       '@yeger/vue-masonry-wall':
         specifier: ^6.1.1
         version: 6.1.1(vue@3.5.35(typescript@5.9.3))
+      client-zip:
+        specifier: 2.6.0
+        version: 2.6.0
       dayjs-nuxt:
         specifier: 2.1.11
         version: 2.1.11(magicast@0.5.3)
@@ -4425,6 +4428,9 @@ packages:
 
   citty@0.2.2:
     resolution: {integrity: sha512-+6vJA3L98yv+IdfKGZHBNiGW5KHn22e/JwID0Strsz8h4S/csAu/OuICwxrg44k5MRiZHWIo8XXuJgQTriRP4w==}
+
+  client-zip@2.6.0:
+    resolution: {integrity: sha512-+JDh9eDN24rK1Bk/5zR8jQsiHV7NODTBXgJlvZIdAHGQzZdx9YS3zQegT8i/0Enf0gYIoHABIoaq4FCZzf+/+g==}
 
   cliui@9.0.1:
     resolution: {integrity: sha512-k7ndgKhwoQveBL+/1tqGJYNz097I7WOvwbmmU2AR5+magtbjPWQTS1C5vzGkBC8Ym8UWRzfKUzUUqFLypY4Q+w==}
@@ -12469,6 +12475,8 @@ snapshots:
       consola: 3.4.2
 
   citty@0.2.2: {}
+
+  client-zip@2.6.0: {}
 
   cliui@9.0.1:
     dependencies:
