@@ -230,7 +230,7 @@ func (a *App) loadStorage() Storage {
 		return &LocalStorage{base: a.cfg.LocalPath, baseURL: a.cfg.LocalBaseURL, prefix: a.cfg.LocalPrefix}
 	}
 	if provider == "openlist" {
-		return &OpenListStorage{baseURL: a.cfg.OpenBaseURL, root: a.cfg.OpenRootPath, token: a.cfg.OpenToken, upload: a.cfg.OpenUpload, download: a.cfg.OpenDownload, list: a.cfg.OpenList, delete: a.cfg.OpenDelete, meta: a.cfg.OpenMeta, pathField: a.cfg.OpenPathField, cdn: a.cfg.OpenCDN}
+		return &OpenListStorage{baseURL: a.cfg.OpenBaseURL, root: a.cfg.OpenRootPath, token: a.cfg.OpenToken, cdn: a.cfg.OpenCDN}
 	}
 	return &LocalStorage{base: a.cfg.LocalPath, baseURL: a.cfg.LocalBaseURL, prefix: a.cfg.LocalPrefix}
 }
@@ -266,12 +266,6 @@ func (a *App) applyProviderConfig(provider string, config map[string]any) {
 		a.cfg.OpenBaseURL = str("baseUrl", a.cfg.OpenBaseURL)
 		a.cfg.OpenRootPath = str("rootPath", a.cfg.OpenRootPath)
 		a.cfg.OpenToken = str("token", a.cfg.OpenToken)
-		a.cfg.OpenUpload = str("uploadEndpoint", a.cfg.OpenUpload)
-		a.cfg.OpenDownload = str("downloadEndpoint", a.cfg.OpenDownload)
-		a.cfg.OpenList = str("listEndpoint", a.cfg.OpenList)
-		a.cfg.OpenDelete = str("deleteEndpoint", a.cfg.OpenDelete)
-		a.cfg.OpenMeta = str("metaEndpoint", a.cfg.OpenMeta)
-		a.cfg.OpenPathField = str("pathField", a.cfg.OpenPathField)
 		a.cfg.OpenCDN = str("cdnUrl", a.cfg.OpenCDN)
 	}
 }

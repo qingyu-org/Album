@@ -142,8 +142,25 @@ func (a *App) createStorageConfig(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]int64{"id": id})
 }
 
+// normalizeStorageConfig drops keys that no longer configure anything. The
+// OpenList file API is fixed, so a configuration saved by an older build may
+// still carry retired endpoint and path-field keys; they are ignored rather
+// than forwarded to another host.
+func normalizeStorageConfig(provider string, config map[string]any) map[string]any {
+	if config == nil || provider != "openlist" {
+		return config
+	}
+	normalized := map[string]any{"provider": "openlist"}
+	for _, key := range []string{"baseUrl", "rootPath", "token", "cdnUrl"} {
+		if value, ok := config[key]; ok {
+			normalized[key] = value
+		}
+	}
+	return normalized
+}
+
 func (a *App) insertStorageConfig(name, provider string, config map[string]any) (int64, error) {
-	configJSON, err := json.Marshal(config)
+	configJSON, err := json.Marshal(normalizeStorageConfig(provider, config))
 	if err != nil {
 		return 0, err
 	}
@@ -173,6 +190,7 @@ func scanStorageConfig(scanner storageConfigScanner) (storageConfigRecord, error
 	if err := json.Unmarshal([]byte(configJSON), &record.Config); err != nil {
 		return storageConfigRecord{}, err
 	}
+	record.Config = normalizeStorageConfig(record.Provider, record.Config)
 	record.CreatedAt = time.Unix(createdAt, 0)
 	record.UpdatedAt = time.Unix(updatedAt, 0)
 	return record, nil
@@ -208,7 +226,7 @@ func (a *App) updateStorageConfig(w http.ResponseWriter, r *http.Request, id int
 	if body.Name != nil && strings.TrimSpace(*body.Name) != "" {
 		name = *body.Name
 	}
-	configJSON, _ := json.Marshal(existing.Config)
+	configJSON, _ := json.Marshal(normalizeStorageConfig(provider, existing.Config))
 	if _, err := a.db.Exec(`UPDATE settings_storage_providers SET name=?,provider=?,config=?,updated_at=? WHERE id=?`, name, provider, configJSON, time.Now().Unix(), id); err != nil {
 		errorJSON(w, http.StatusInternalServerError, "Unable to update storage configuration")
 		return

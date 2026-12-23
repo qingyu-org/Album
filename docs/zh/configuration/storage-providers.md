@@ -133,13 +133,9 @@ OpenList 是一个开源的文件管理系统，提供对各种云存储服务�
 | `NUXT_PROVIDER_OPENLIST_BASE_URL`          | string | 是   | -                | OpenList 服务的基础 URL |
 | `NUXT_PROVIDER_OPENLIST_ROOT_PATH`         | string | 是   | -                | 根存储路径              |
 | `NUXT_PROVIDER_OPENLIST_TOKEN`             | string | 必需 | -                | 认证令牌（认证时必需）  |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_UPLOAD`   | string | 可选 | `/api/fs/put`    | 上传端点                |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_DOWNLOAD` | string | 可选 | -                | 下载端点                |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_LIST`     | string | 可选 | -                | 列表端点                |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_DELETE`   | string | 可选 | `/api/fs/remove` | 删除端点                |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_META`     | string | 可选 | `/api/fs/get`    | 元数据端点              |
-| `NUXT_PROVIDER_OPENLIST_PATH_FIELD`        | string | 可选 | `path`           | 路径字段名              |
-| `NUXT_PROVIDER_OPENLIST_CDN_URL`           | string | 可选 | -                | CDN URL                 |
+| `NUXT_PROVIDER_OPENLIST_CDN_URL`           | string | 可选 | -                | 公开链接使用的 CDN URL  |
+
+Memora 使用 OpenList 固定的文件接口（`/api/fs/put`、`/api/fs/remove`、`/api/fs/get`、`/api/fs/list`），无需配置端点或路径字段。旧版本中的 `NUXT_PROVIDER_OPENLIST_ENDPOINT_*` 与 `NUXT_PROVIDER_OPENLIST_PATH_FIELD` 变量会被忽略；如果在 OpenList 前部署了反向代理，请保持标准的 `/api/fs/*` 路径。可选的 CDN URL 只影响照片的公开链接，请确认它指向相同的对象路径。
 
 **认证：**
 
@@ -163,12 +159,6 @@ NUXT_PROVIDER_OPENLIST_ROOT_PATH=/memora/photos
 NUXT_PROVIDER_OPENLIST_TOKEN=your-api-token
 
 # 可选配置
-NUXT_PROVIDER_OPENLIST_ENDPOINT_UPLOAD=/api/fs/put
-NUXT_PROVIDER_OPENLIST_ENDPOINT_DOWNLOAD=
-NUXT_PROVIDER_OPENLIST_ENDPOINT_LIST=
-NUXT_PROVIDER_OPENLIST_ENDPOINT_DELETE=/api/fs/remove
-NUXT_PROVIDER_OPENLIST_ENDPOINT_META=/api/fs/get
-NUXT_PROVIDER_OPENLIST_PATH_FIELD=path
 NUXT_PROVIDER_OPENLIST_CDN_URL=
 ```
 

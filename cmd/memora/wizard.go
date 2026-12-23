@@ -140,12 +140,6 @@ func wizardFields(namespace string) []map[string]any {
 			field("openlist.rootPath", "string", "settings.storage.openlist.rootPath.label", "/photos", visible("openlist", true, false)),
 			field("openlist.token", "string", "settings.storage.openlist.token.label", "", visible("openlist", true, true)),
 			field("openlist.cdnUrl", "string", "settings.storage.openlist.cdnUrl.label", "", visible("openlist", false, false)),
-			field("openlist.uploadEndpoint", "string", "settings.storage.openlist.uploadEndpoint.label", "/api/fs/put", visible("openlist", false, false)),
-			field("openlist.downloadEndpoint", "string", "settings.storage.openlist.downloadEndpoint.label", "", visible("openlist", false, false)),
-			field("openlist.listEndpoint", "string", "settings.storage.openlist.listEndpoint.label", "", visible("openlist", false, false)),
-			field("openlist.deleteEndpoint", "string", "settings.storage.openlist.deleteEndpoint.label", "/api/fs/remove", visible("openlist", false, false)),
-			field("openlist.metaEndpoint", "string", "settings.storage.openlist.metaEndpoint.label", "/api/fs/get", visible("openlist", false, false)),
-			field("openlist.pathField", "string", "settings.storage.openlist.pathField.label", "path", visible("openlist", false, false)),
 		}
 	case "map":
 		providerOptions := []map[string]any{{"label": "MapBox", "value": "mapbox"}, {"label": "MapLibre", "value": "maplibre"}, {"label": "AMap", "value": "amap"}, {"label": "Tencent", "value": "tencent"}, {"label": "Tianditu", "value": "tianditu"}}

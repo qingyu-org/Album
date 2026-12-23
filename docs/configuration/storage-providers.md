@@ -133,13 +133,9 @@ OpenList is a file listing program that supports multiple cloud storage services
 | `NUXT_PROVIDER_OPENLIST_BASE_URL`          | string | Yes      | -                | Base URL of the OpenList service                   |
 | `NUXT_PROVIDER_OPENLIST_ROOT_PATH`         | string | Yes      | -                | Root storage path                                  |
 | `NUXT_PROVIDER_OPENLIST_TOKEN`             | string | Required | -                | Authentication token (required for authentication) |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_UPLOAD`   | string | Optional | `/api/fs/put`    | Upload endpoint                                    |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_DOWNLOAD` | string | Optional | -                | Download endpoint                                  |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_LIST`     | string | Optional | -                | List endpoint                                      |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_DELETE`   | string | Optional | `/api/fs/remove` | Delete endpoint                                    |
-| `NUXT_PROVIDER_OPENLIST_ENDPOINT_META`     | string | Optional | `/api/fs/get`    | Metadata endpoint                                  |
-| `NUXT_PROVIDER_OPENLIST_PATH_FIELD`        | string | Optional | `path`           | Path field name                                    |
-| `NUXT_PROVIDER_OPENLIST_CDN_URL`           | string | Optional | -                | CDN URL                                            |
+| `NUXT_PROVIDER_OPENLIST_CDN_URL`           | string | Optional | -                | CDN URL for public links                           |
+
+Memora uses OpenList's fixed file API (`/api/fs/put`, `/api/fs/remove`, `/api/fs/get`, `/api/fs/list`), so there are no endpoint or path-field settings. The `NUXT_PROVIDER_OPENLIST_ENDPOINT_*` and `NUXT_PROVIDER_OPENLIST_PATH_FIELD` variables from older builds are ignored; a reverse proxy in front of OpenList should forward the standard `/api/fs/*` paths. The optional CDN URL only changes public links, so make sure it serves the same object paths.
 
 **Authentication:**
 
@@ -162,12 +158,6 @@ NUXT_PROVIDER_OPENLIST_ROOT_PATH=/memora/photos
 NUXT_PROVIDER_OPENLIST_TOKEN=your-api-token
 
 # Optional configuration
-NUXT_PROVIDER_OPENLIST_ENDPOINT_UPLOAD=/api/fs/put
-NUXT_PROVIDER_OPENLIST_ENDPOINT_DOWNLOAD=
-NUXT_PROVIDER_OPENLIST_ENDPOINT_LIST=
-NUXT_PROVIDER_OPENLIST_ENDPOINT_DELETE=/api/fs/remove
-NUXT_PROVIDER_OPENLIST_ENDPOINT_META=/api/fs/get
-NUXT_PROVIDER_OPENLIST_PATH_FIELD=path
 NUXT_PROVIDER_OPENLIST_CDN_URL=
 ```
 

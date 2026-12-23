@@ -33,12 +33,6 @@
 | NUXT_PROVIDER_OPENLIST_BASE_URL          | OpenList 服务器 URL                                  | 无                                    | 当 `NUXT_STORAGE_PROVIDER` 为 `openlist` 时必需                       |
 | NUXT_PROVIDER_OPENLIST_ROOT_PATH         | OpenList 根路径                                      | 无                                    | 当 `NUXT_STORAGE_PROVIDER` 为 `openlist` 时必需                       |
 | NUXT_PROVIDER_OPENLIST_TOKEN             | OpenList API 令牌                                    | 无                                    | 当 `NUXT_STORAGE_PROVIDER` 为 `openlist` 时必需（用于 OpenList 认证） |
-| NUXT_PROVIDER_OPENLIST_ENDPOINT_UPLOAD   | OpenList 上传端点                                    | `/api/fs/put`                         | 否                                                                    |
-| NUXT_PROVIDER_OPENLIST_ENDPOINT_DOWNLOAD | OpenList 下载端点                                    | 无                                    | 否                                                                    |
-| NUXT_PROVIDER_OPENLIST_ENDPOINT_LIST     | OpenList 列表端点                                    | 无                                    | 否                                                                    |
-| NUXT_PROVIDER_OPENLIST_ENDPOINT_DELETE   | OpenList 删除端点                                    | `/api/fs/remove`                      | 否                                                                    |
-| NUXT_PROVIDER_OPENLIST_ENDPOINT_META     | OpenList 元数据端点                                  | `/api/fs/get`                         | 否                                                                    |
-| NUXT_PROVIDER_OPENLIST_PATH_FIELD        | OpenList 路径字段名                                  | `path`                                | 否                                                                    |
 | NUXT_PROVIDER_OPENLIST_CDN_URL           | OpenList CDN 地址                                    | 无                                    | 否                                                                    |
 | NUXT_PUBLIC_OAUTH_GITHUB_ENABLED         | 是否启用 GitHub OAuth 登录                           | `false`                               | 否                                                                    |
 | NUXT_OAUTH_GITHUB_CLIENT_ID              | GitHub OAuth 应用的 Client ID                        | 无                                    | 否(可选,用于 GitHub 登录)                                             |

@@ -54,12 +54,6 @@ type Config struct {
 	OpenBaseURL        string
 	OpenRootPath       string
 	OpenToken          string
-	OpenUpload         string
-	OpenDownload       string
-	OpenList           string
-	OpenDelete         string
-	OpenMeta           string
-	OpenPathField      string
 	OpenCDN            string
 }
 
@@ -151,12 +145,6 @@ func loadConfig() Config {
 		OpenBaseURL:        os.Getenv("NUXT_PROVIDER_OPENLIST_BASE_URL"),
 		OpenRootPath:       os.Getenv("NUXT_PROVIDER_OPENLIST_ROOT_PATH"),
 		OpenToken:          os.Getenv("NUXT_PROVIDER_OPENLIST_TOKEN"),
-		OpenUpload:         env("NUXT_PROVIDER_OPENLIST_ENDPOINT_UPLOAD", "/api/fs/put"),
-		OpenDownload:       os.Getenv("NUXT_PROVIDER_OPENLIST_ENDPOINT_DOWNLOAD"),
-		OpenList:           os.Getenv("NUXT_PROVIDER_OPENLIST_ENDPOINT_LIST"),
-		OpenDelete:         env("NUXT_PROVIDER_OPENLIST_ENDPOINT_DELETE", "/api/fs/remove"),
-		OpenMeta:           env("NUXT_PROVIDER_OPENLIST_ENDPOINT_META", "/api/fs/get"),
-		OpenPathField:      env("NUXT_PROVIDER_OPENLIST_PATH_FIELD", "path"),
 		OpenCDN:            os.Getenv("NUXT_PROVIDER_OPENLIST_CDN_URL"),
 	}
 }

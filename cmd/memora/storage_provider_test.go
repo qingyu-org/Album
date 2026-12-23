@@ -82,3 +82,51 @@ func TestTheStorageChosenEarlierIsStillRead(t *testing.T) {
 		t.Fatalf("storage = %T, want the server to read the bucket it had chosen", app.storage)
 	}
 }
+
+// OpenList's file API endpoints are fixed. Configs saved before the endpoints
+// were retired still carry those keys; they must remain valid and be ignored
+// rather than pointing requests at another host.
+func TestOpenListConfigIgnoresRetiredEndpointKeys(t *testing.T) {
+	app := newTestApp(t)
+	app.cfg.Provider = "openlist"
+	config := map[string]any{
+		"provider":         "openlist",
+		"baseUrl":          "https://openlist.example",
+		"rootPath":         "/photos",
+		"token":            "secret",
+		"cdnUrl":           "https://cdn.example/photos",
+		"uploadEndpoint":   "https://proxy.example/upload",
+		"downloadEndpoint": "https://proxy.example/download",
+		"listEndpoint":     "https://proxy.example/list",
+		"deleteEndpoint":   "https://proxy.example/delete",
+		"metaEndpoint":     "https://proxy.example/meta",
+		"pathField":        "file",
+	}
+	if !validStorageConfig("openlist", config) {
+		t.Fatal("legacy config with retired endpoint keys must remain valid")
+	}
+	app.applyProviderConfig("openlist", config)
+	storage, ok := app.loadStorage().(*OpenListStorage)
+	if !ok {
+		t.Fatalf("loadStorage() = %T, want OpenListStorage", app.loadStorage())
+	}
+	if storage.baseURL != "https://openlist.example" || storage.root != "/photos" || storage.token != "secret" || storage.cdn != "https://cdn.example/photos" {
+		t.Fatalf("OpenList storage = %+v", storage)
+	}
+	id, err := app.insertStorageConfig("Legacy OpenList", "openlist", config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := app.findStorageConfig(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, retired := range []string{"uploadEndpoint", "downloadEndpoint", "listEndpoint", "deleteEndpoint", "metaEndpoint", "pathField"} {
+		if _, ok := record.Config[retired]; ok {
+			t.Fatalf("saved config still carries retired key %q: %#v", retired, record.Config)
+		}
+	}
+	if record.Config["baseUrl"] != "https://openlist.example" || record.Config["cdnUrl"] != "https://cdn.example/photos" {
+		t.Fatalf("saved config lost live fields: %#v", record.Config)
+	}
+}
